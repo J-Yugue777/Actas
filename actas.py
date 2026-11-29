@@ -27,6 +27,22 @@ def _item(lista, i):
     return lista[i] if i < len(lista) else ""
 
 
+def _imagen_firma(firma, ancho_max=140, alto_max=60):
+    """Convierte la firma subida (dict con base64) en imagen para el PDF; si no hay, texto."""
+    if not firma or not isinstance(firma, dict):
+        return Paragraph("Sin firma", getSampleStyleSheet()["Normal"])
+    try:
+        img = PILImage.open(io.BytesIO(base64.b64decode(firma.get("base64", "")))).convert("RGB")
+        buf = io.BytesIO()
+        img.save(buf, format="PNG")
+        buf.seek(0)
+        w, h = img.size
+        e = min(ancho_max / w, alto_max / h, 1)
+        return Image(buf, width=w * e, height=h * e)
+    except Exception:
+        return Paragraph("Firma no legible", getSampleStyleSheet()["Normal"])
+
+
 # ================== Clase Acta GOR-F084 V2 ==================
 class GORF084V2:
     """Clase para generar el acta GOR-F084 V2 en PDF."""
@@ -36,7 +52,8 @@ class GORF084V2:
                  compromisos_actividad_decision, compromiso_fechas, compromisos_responsables,
                  compromiso_firma_participacionVirtual, aprobacion_decisiones, AD_nombre,
                  AD_dependencia_empresa, AD_aprueba, AD_observaciones,
-                 AD_firma_ParticipacionVirtual, anexos):  # AD = asistentes y aprobación decisiones
+                 AD_firma_ParticipacionVirtual, anexos, ficha=""):  # AD = asistentes y aprobación decisiones
+        self.ficha = ficha
         self.nombre_comite = Nombre_comite
         self.ciudad = ciudad
         self.fecha = fecha
@@ -68,6 +85,7 @@ class GORF084V2:
     def from_html(cls, datos):
         """Toma el JSON enviado por acta.html y devuelve el objeto 'Acta v2'."""
         return cls(
+            ficha=datos.get("ficha", ""),
             Nombre_comite=datos.get("Nombre_comite", ""),
             ciudad=datos.get("ciudad", ""),
             fecha=datos.get("fecha", ""),
@@ -117,14 +135,14 @@ class GORF084V2:
                 cur.execute("""
                     INSERT INTO actas (nombre_comite, ciudad, fecha, hora_inicio, hora_fin,
                         lugar_enlace, direccion_regional, agenda, objetivo_de_reunion, desarrollo,
-                        conclusiones, compromisos, aprobacion_decisiones, asistentes, creado_por)
-                    VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id
+                        conclusiones, compromisos, aprobacion_decisiones, asistentes, creado_por, ficha_numero)
+                    VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id
                 """, (self.nombre_comite, self.ciudad, self.fecha or None,
                       self.hora_inicio or None, self.hora_fin or None,
                       self.lugar_enlace, self.direccion_regional, self.agenda,
                       self.objetivo_de_reunion, self.desarrollo, self.conclusiones,
                       json.dumps(compromisos), self.aprobacion_decisiones,
-                      json.dumps(asistentes), usuario_id))
+                      json.dumps(asistentes), usuario_id, self.ficha or None))
                 # RealDictCursor -> la fila es un diccionario, no una tupla
                 self.id = cur.fetchone()["id"]
 
@@ -152,6 +170,7 @@ class GORF084V2:
 
         historia = [Paragraph("ACTA GOR-F084 V2", normal), Spacer(1, 10)]
         historia += [
+            linea("Ficha", self.ficha),
             linea("Nombre del comité o de la reunión", self.nombre_comite),
             linea("Ciudad", self.ciudad),
             linea("Fecha", self.fecha),
@@ -171,8 +190,8 @@ class GORF084V2:
                 linea(f"Compromiso {i + 1} - Actividad / decisión", act),
                 linea("Fecha", _item(self.compromiso_fechas, i)),
                 linea("Responsable", _item(self.compromisos_responsables, i)),
-                linea("Firma o participación virtual",
-                      _item(self.compromiso_firma_participacionVirtual, i)),
+                Paragraph("Firma:", normal),
+                _imagen_firma(_item(self.compromiso_firma_participacionVirtual, i)),
                 Spacer(1, 6),
             ]
         historia += [
@@ -185,8 +204,8 @@ class GORF084V2:
                 linea("Dependencia / empresa", _item(self.AD_dependencia_empresa, i)),
                 linea("Aprueba", _item(self.AD_aprueba, i)),
                 linea("Observación", _item(self.AD_observaciones, i)),
-                linea("Firma o participación virtual",
-                      _item(self.AD_firma_ParticipacionVirtual, i)),
+                Paragraph("Firma:", normal),
+                _imagen_firma(_item(self.AD_firma_ParticipacionVirtual, i)),
                 Spacer(1, 6),
             ]
         historia += [

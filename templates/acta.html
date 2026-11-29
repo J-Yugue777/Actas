@@ -12,6 +12,13 @@
   <section class="panel">
     <header class="panel-cab"><h2>Datos de la reunión</h2></header>
     <div class="rejilla">
+      <div class="campo">
+        <label for="ficha">Ficha</label>
+        <select id="ficha" required>
+          <option value="3210115">3210115</option>
+          <option value="2958734">2958734</option>
+        </select>
+      </div>
       <div class="campo completo">
         <label for="nombre_comite">Nombre del comité o de la reunión</label>
         <input type="text" id="nombre_comite" required>
@@ -74,7 +81,7 @@
             <th>Actividad / decisión</th>
             <th>Fecha</th>
             <th>Responsable</th>
-            <th>Firma o participación virtual</th>
+            <th>Firma (subir imagen)</th>
             <th>Quitar</th>
           </tr>
         </thead>
@@ -94,7 +101,7 @@
             <th>Dependencia / empresa</th>
             <th>Aprueba</th>
             <th>Observación</th>
-            <th>Firma o participación virtual</th>
+            <th>Firma (subir imagen)</th>
             <th>Quitar</th>
           </tr>
         </thead>
@@ -165,12 +172,11 @@ function agregarCompromiso(d) {
     '<td><input type="text" class="c_actividad"></td>' +
     '<td><input type="date" class="c_fecha"></td>' +
     '<td><input type="text" class="c_responsable"></td>' +
-    '<td><input type="text" class="c_firma"></td>' +
+    '<td><input type="file" class="c_firma" accept="image/png,image/jpeg"></td>' +
     '<td><button type="button" class="quitar">X</button></td>';
   tr.querySelector(".c_actividad").value = d.actividad || "";
   tr.querySelector(".c_fecha").value = d.fecha || "";
   tr.querySelector(".c_responsable").value = d.responsable || "";
-  tr.querySelector(".c_firma").value = d.firma || "";
   tr.querySelector(".quitar").onclick = () => tr.remove();
   document.querySelector("#tablaCompromisos tbody").appendChild(tr);
 }
@@ -183,13 +189,12 @@ function agregarAsistente(d) {
     '<td><input type="text" class="a_dependencia"></td>' +
     '<td><select class="a_aprueba"><option value="si">Sí</option><option value="no">No</option></select></td>' +
     '<td><input type="text" class="a_observacion"></td>' +
-    '<td><input type="text" class="a_firma"></td>' +
+    '<td><input type="file" class="a_firma" accept="image/png,image/jpeg"></td>' +
     '<td><button type="button" class="quitar">X</button></td>';
   tr.querySelector(".a_nombre").value = d.nombre || "";
   tr.querySelector(".a_dependencia").value = d.dependencia || "";
   tr.querySelector(".a_aprueba").value = d.aprueba || "si";
   tr.querySelector(".a_observacion").value = d.observacion || "";
-  tr.querySelector(".a_firma").value = d.firma || "";
   tr.querySelector(".quitar").onclick = () => tr.remove();
   document.querySelector("#tablaAsistentes tbody").appendChild(tr);
 }
@@ -209,10 +214,17 @@ function leerArchivo(file) {
 }
 
 // ---------- Recolectar datos del formulario ----------
-function recolectarSinAnexos() {
+async function recolectarSinAnexos(conFirmas) {
   const compromisos = [...document.querySelectorAll("#tablaCompromisos tbody tr")];
   const asistentes = [...document.querySelectorAll("#tablaAsistentes tbody tr")];
   const val = (tr, c) => texto(tr.querySelector(c).value);
+  const firma = async (tr, c) => {
+    if (!conFirmas) return "";
+    const f = tr.querySelector(c).files[0];
+    return f ? await leerArchivo(f) : "";
+  };
+  const firmasC = await Promise.all(compromisos.map(tr => firma(tr, ".c_firma")));
+  const firmasA = await Promise.all(asistentes.map(tr => firma(tr, ".a_firma")));
 
   const aprueban = asistentes.map(tr => val(tr, ".a_aprueba"));
   let aprobacion = "Sin asistentes registrados";
@@ -221,6 +233,7 @@ function recolectarSinAnexos() {
   }
 
   return {
+    ficha: texto(document.getElementById("ficha").value),
     Nombre_comite: texto(document.getElementById("nombre_comite").value),
     ciudad: texto(document.getElementById("ciudad").value),
     fecha: fechaValida(document.getElementById("fecha").value),
@@ -236,19 +249,20 @@ function recolectarSinAnexos() {
     compromisos_actividad_decision: compromisos.map(tr => val(tr, ".c_actividad")),
     compromiso_fechas: compromisos.map(tr => fechaValida(val(tr, ".c_fecha"))),
     compromisos_responsables: compromisos.map(tr => val(tr, ".c_responsable")),
-    compromiso_firma_participacionVirtual: compromisos.map(tr => val(tr, ".c_firma")),
+    compromiso_firma_participacionVirtual: firmasC,
 
     aprobacion_decisiones: aprobacion,
     AD_nombre: asistentes.map(tr => val(tr, ".a_nombre")),
     AD_dependencia_empresa: asistentes.map(tr => val(tr, ".a_dependencia")),
     AD_aprueba: aprueban,
     AD_observaciones: asistentes.map(tr => val(tr, ".a_observacion")),
-    AD_firma_ParticipacionVirtual: asistentes.map(tr => val(tr, ".a_firma"))
+    AD_firma_ParticipacionVirtual: firmasA
   };
 }
 
 // ---------- Validación ----------
 function validar(d) {
+  if (!d.ficha) return "Selecciona la ficha.";
   if (!d.Nombre_comite) return "Falta el nombre del comité o reunión.";
   if (!d.ciudad) return "Falta la ciudad.";
   if (!d.fecha) return "La fecha no es válida.";
@@ -260,11 +274,11 @@ function validar(d) {
 }
 
 // ---------- Guardar / cargar borrador (localStorage) ----------
-function guardarBorrador() {
+async function guardarBorrador() {
   try {
-    const d = recolectarSinAnexos(); // las imágenes no se guardan en el borrador
+    const d = await recolectarSinAnexos(false); // las imágenes y firmas no se guardan en el borrador
     localStorage.setItem(CLAVE_BORRADOR, JSON.stringify(d));
-    mostrar("Borrador guardado (sin anexos).");
+    mostrar("Borrador guardado (sin anexos ni firmas).");
   } catch (e) {
     mostrar("No se pudo guardar el borrador: " + e.message);
   }
@@ -277,6 +291,7 @@ function cargarBorrador() {
   } catch (e) { d = null; }
   if (!d) { mostrar("No hay borrador guardado."); return; }
 
+  if (d.ficha) document.getElementById("ficha").value = d.ficha;
   document.getElementById("nombre_comite").value = d.Nombre_comite || "";
   document.getElementById("ciudad").value = d.ciudad || "";
   document.getElementById("fecha").value = d.fecha || "";
@@ -293,8 +308,7 @@ function cargarBorrador() {
   (d.compromisos_actividad_decision || []).forEach((_, i) => agregarCompromiso({
     actividad: d.compromisos_actividad_decision[i],
     fecha: d.compromiso_fechas[i],
-    responsable: d.compromisos_responsables[i],
-    firma: d.compromiso_firma_participacionVirtual[i]
+    responsable: d.compromisos_responsables[i]
   }));
 
   document.querySelector("#tablaAsistentes tbody").innerHTML = "";
@@ -302,8 +316,7 @@ function cargarBorrador() {
     nombre: d.AD_nombre[i],
     dependencia: d.AD_dependencia_empresa[i],
     aprueba: d.AD_aprueba[i],
-    observacion: d.AD_observaciones[i],
-    firma: d.AD_firma_ParticipacionVirtual[i]
+    observacion: d.AD_observaciones[i]
   }));
   mostrar("Borrador cargado.");
 }
@@ -311,7 +324,7 @@ function cargarBorrador() {
 // ---------- Enviar al servidor ----------
 async function enviar(evento) {
   evento.preventDefault();
-  const datos = recolectarSinAnexos();
+  const datos = await recolectarSinAnexos(true);
   const error = validar(datos);
   if (error) { mostrar(error); return; }
 

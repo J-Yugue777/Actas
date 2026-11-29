@@ -280,38 +280,6 @@ def configuracion():
     return render_template("configuracion.html", perfil=perfil)
 
 
-def cambiar_password():
-    actual = request.form.get("actual", "")
-    nueva = request.form.get("nueva", "")
-    confirmar = request.form.get("confirmar", "")
-
-    def error(mensaje):
-        flash(mensaje, "error")
-        return redirect(url_for("configuracion"))
-
-    if not actual or not nueva or not confirmar:
-        return error("Completa los tres campos.")
-    if len(nueva) < MIN_PASSWORD:
-        return error(f"La contraseña nueva debe tener al menos {MIN_PASSWORD} caracteres.")
-    if nueva != confirmar:
-        return error("La confirmación no coincide con la contraseña nueva.")
-    if nueva == actual:
-        return error("La contraseña nueva debe ser distinta de la actual.")
-
-    with consulta() as cur:
-        cur.execute("SELECT password_hash FROM usuarios WHERE id = %s", (session["usuario_id"],))
-        fila = cur.fetchone()
-        if not fila or not fila["password_hash"] or not check_password_hash(fila["password_hash"], actual):
-            return error("La contraseña actual no es correcta.")
-        cur.execute(
-            "UPDATE usuarios SET password_hash = %s WHERE id = %s",
-            (generate_password_hash(nueva), session["usuario_id"]),
-        )
-
-    flash("Tu contraseña se actualizó correctamente.", "ok")
-    return redirect(url_for("configuracion"))
-
-
 # ------------------------------------------------------------------- Registro
 def registrar(app):
     """Conecta las rutas a la app con los nombres que usan las plantillas."""
@@ -322,7 +290,6 @@ def registrar(app):
         ("/usuarios", usuarios, ["GET"]),
         ("/reportes", reportes, ["GET"]),
         ("/configuracion", configuracion, ["GET"]),
-        ("/configuracion/password", cambiar_password, ["POST"]),
     ]
     for ruta, vista, metodos in reglas:
         app.add_url_rule(ruta, endpoint=vista.__name__,
