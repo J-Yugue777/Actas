@@ -12,6 +12,7 @@ from reportlab.lib.pagesizes import letter
 from reportlab.lib.styles import getSampleStyleSheet
 from reportlab.platypus import Image, Paragraph, SimpleDocTemplate, Spacer
 
+import pdf_gorf084
 from seguridad import ROLES_ACCESO_GLOBAL, creacion_requerida, login_requerido
 from db import get_connection
 
@@ -159,80 +160,36 @@ class GORF084V2:
             conn.close()
         return self.id
 
-    # ---------- 2) Crear el PDF (texto simple, sin decoración) ----------
+    # ---------- 2) Crear el PDF con el formato GOR-F-084 V02 (ver pdf_gorf084.py) ----------
     def generar_pdf(self):
-        estilos = getSampleStyleSheet()
-        normal = estilos["Normal"]
-
-        def linea(etiqueta, valor):
-            texto = escape(str(valor if valor is not None else "")).replace("\n", "<br/>")
-            return Paragraph(f"{escape(etiqueta)}: {texto}", normal)
-
-        historia = [Paragraph("ACTA GOR-F084 V2", normal), Spacer(1, 10)]
-        historia += [
-            linea("Ficha", self.ficha),
-            linea("Nombre del comité o de la reunión", self.nombre_comite),
-            linea("Ciudad", self.ciudad),
-            linea("Fecha", self.fecha),
-            linea("Hora inicio", self.hora_inicio),
-            linea("Hora fin", self.hora_fin),
-            linea("Lugar y/o enlace", self.lugar_enlace),
-            linea("Dirección regional centro", self.direccion_regional),
-            linea("Agenda o puntos para desarrollar", self.agenda),
-            linea("Objetivos de la reunión", self.objetivo_de_reunion),
-            linea("Desarrollo de la reunión", self.desarrollo),
-            linea("Conclusiones", self.conclusiones),
-            Spacer(1, 10),
-            Paragraph("COMPROMISOS", normal),
+        compromisos = [
+            {"actividad": a, "fecha": f, "responsable": r, "firma": s}
+            for a, f, r, s in zip_longest(
+                self.compromisos_actividad_decision, self.compromiso_fechas,
+                self.compromisos_responsables, self.compromiso_firma_participacionVirtual,
+                fillvalue="")
         ]
-        for i, act in enumerate(self.compromisos_actividad_decision):
-            historia += [
-                linea(f"Compromiso {i + 1} - Actividad / decisión", act),
-                linea("Fecha", _item(self.compromiso_fechas, i)),
-                linea("Responsable", _item(self.compromisos_responsables, i)),
-                Paragraph("Firma:", normal),
-                _imagen_firma(_item(self.compromiso_firma_participacionVirtual, i)),
-                Spacer(1, 6),
-            ]
-        historia += [
-            Paragraph("ASISTENTES Y APROBACIÓN DE DECISIONES", normal),
-            linea("Resultado general", self.aprobacion_decisiones),
+        asistentes = [
+            {"nombre": n, "dependencia": d, "aprueba": ap, "observacion": o, "firma": f}
+            for n, d, ap, o, f in zip_longest(
+                self.AD_nombre, self.AD_dependencia_empresa, self.AD_aprueba,
+                self.AD_observaciones, self.AD_firma_ParticipacionVirtual,
+                fillvalue="")
         ]
-        for i, nombre in enumerate(self.AD_nombre):
-            historia += [
-                linea(f"Asistente {i + 1} - Nombre", nombre),
-                linea("Dependencia / empresa", _item(self.AD_dependencia_empresa, i)),
-                linea("Aprueba", _item(self.AD_aprueba, i)),
-                linea("Observación", _item(self.AD_observaciones, i)),
-                Paragraph("Firma:", normal),
-                _imagen_firma(_item(self.AD_firma_ParticipacionVirtual, i)),
-                Spacer(1, 6),
-            ]
-        historia += [
-            Paragraph("ANEXOS", normal),
-            linea("Archivos adjuntos", ", ".join(a.get("nombre", "") for a in self.anexos)),
-            Spacer(1, 6),
-        ]
-        # Imágenes incrustadas (se ajustan al ancho y alto útil de la página)
-        ancho_max, alto_max = 6.5 * 72, 8.5 * 72
-        for anexo in self.anexos:
-            historia.append(linea("Imagen", anexo.get("nombre", "")))
-            try:
-                crudo = base64.b64decode(anexo.get("base64", ""))
-                img = PILImage.open(io.BytesIO(crudo)).convert("RGB")
-                buffer = io.BytesIO()
-                img.save(buffer, format="PNG")
-                buffer.seek(0)
-                ancho, alto = img.size
-                escala = min(ancho_max / ancho, alto_max / alto, 1)
-                historia.append(Image(buffer, width=ancho * escala, height=alto * escala))
-            except Exception:
-                historia.append(linea("No se pudo incrustar la imagen", anexo.get("nombre", "")))
-            historia.append(Spacer(1, 10))
-
+        contenido = pdf_gorf084.generar_pdf({
+            "id": self.id, "ficha": self.ficha, "nombre_comite": self.nombre_comite,
+            "ciudad": self.ciudad, "fecha": self.fecha,
+            "hora_inicio": self.hora_inicio, "hora_fin": self.hora_fin,
+            "lugar_enlace": self.lugar_enlace, "direccion_regional": self.direccion_regional,
+            "agenda": self.agenda, "objetivos_de_reunion": self.objetivo_de_reunion,
+            "desarrollo": self.desarrollo, "conclusiones": self.conclusiones,
+            "compromisos": compromisos, "aprobacion_decisiones": self.aprobacion_decisiones,
+            "asistentes": asistentes, "anexos": self.anexos,
+        })
         nombre_pdf = f"acta_{self.id if self.id else 'sin_id'}.pdf"
         self.pdf_ruta = os.path.join(PDF_DIR, nombre_pdf)
-        SimpleDocTemplate(self.pdf_ruta, pagesize=letter).build(historia)
+        with open(self.pdf_ruta, "wb") as archivo:
+            archivo.write(contenido)
         return self.pdf_ruta
 
     # ---------- 3) Flujo completo ----------
@@ -280,20 +237,40 @@ def descargar_pdf(acta_id):
         conn = get_connection()
         try:
             with conn.cursor() as cur:
-                cur.execute("SELECT pdf_ruta, creado_por FROM actas WHERE id=%s", (acta_id,))
+                cur.execute("SELECT * FROM actas WHERE id=%s", (acta_id,))
                 fila = cur.fetchone()
+                anexos = []
+                if fila:
+                    cur.execute("SELECT nombre, tipo, contenido FROM actas_anexos "
+                                "WHERE acta_id=%s ORDER BY id", (acta_id,))
+                    anexos = cur.fetchall()
         finally:
             conn.close()
     except psycopg2.Error:
         current_app.logger.exception("Error consultando el PDF")
         abort(503)
 
-    if not fila or not fila["pdf_ruta"] or not os.path.exists(fila["pdf_ruta"]):
+    if not fila:
         abort(404)
     if not _puede_ver(fila["creado_por"]):
         abort(403)
-    return send_file(fila["pdf_ruta"], as_attachment=True, download_name=f"acta_{acta_id}.pdf",
-                     mimetype="application/pdf")
+
+    # Se arma de nuevo desde la base: así las actas anteriores también salen con el formato
+    # GOR-F-084 V02. Si algo falla, se entrega el PDF que se guardó al crear el acta.
+    try:
+        contenido = pdf_gorf084.generar_pdf(pdf_gorf084.datos_desde_fila(fila, anexos))
+    except Exception:
+        current_app.logger.exception("No se pudo armar el PDF del acta %s; se entrega el guardado", acta_id)
+        ruta = fila.get("pdf_ruta")
+        if not ruta or not os.path.exists(ruta):
+            abort(500)
+        return send_file(ruta, as_attachment=True, download_name=f"acta_{acta_id}.pdf",
+                         mimetype="application/pdf")
+
+    respuesta = send_file(io.BytesIO(contenido), as_attachment=True,
+                          download_name=f"acta_{acta_id}.pdf", mimetype="application/pdf")
+    respuesta.headers["Cache-Control"] = "private, no-store"
+    return respuesta
 
 
 @actas_bp.route("/api/actas/<int:acta_id>/anexos/<int:anexo_id>")
