@@ -13,6 +13,15 @@
   <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/actas.css') }}">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/secciones.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/oscuro.css') }}">
+  <script>
+    // Aplica el tema guardado antes de pintar la página (evita el parpadeo)
+    try {
+      var t = localStorage.getItem('tema');
+      if (!t && window.matchMedia('(prefers-color-scheme: dark)').matches) t = 'oscuro';
+      if (t === 'oscuro') document.documentElement.setAttribute('data-tema', 'oscuro');
+    } catch (e) {}
+  </script>
 </head>
 <body class="pagina-inicio">
   <div class="franja-sena" aria-hidden="true"></div>
@@ -36,7 +45,7 @@
         <a href="{{ url_for('compromisos') }}" class="{{ 'activo' if menu_activo == 'compromisos' }}">{{ icono('clipboard') }} Compromisos</a>
         {% if es_admin %}<a href="{{ url_for('usuarios') }}" class="{{ 'activo' if menu_activo == 'usuarios' }}">{{ icono('user-circle') }} Usuarios</a>{% endif %}
         <a href="{{ url_for('reportes') }}" class="{{ 'activo' if menu_activo == 'reportes' }}">{{ icono('chart') }} Reportes</a>
-        <a href="{{ url_for('configuracion') }}" class="{{ 'activo' if menu_activo == 'configuracion' }}">{{ icono('sliders') }} Configuración</a>
+        <a href="{{ url_for('configuracion') }}" class="{{ 'activo' if menu_activo == 'configuracion' }}">{{ icono('sliders') }} Perfil</a>
       </nav>
 
       <div class="lateral-usuario">
@@ -55,12 +64,16 @@
           <svg class="icono" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
         </button>
         <div class="barra-titulo"><strong>Actas SENA</strong><span>Formación profesional integral</span></div>
+        <button type="button" class="barra-tema" aria-label="Cambiar a modo oscuro" title="Cambiar modo claro / oscuro">
+          <svg class="ico-luna" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+          <svg class="ico-sol" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+        </button>
         <button type="button" class="barra-campana" aria-label="Notificaciones">{{ icono('bell') }}</button>
-        <div class="usuario">
+        <a class="usuario" href="{{ url_for('configuracion') }}" aria-label="Ir a mi perfil">
           <span class="avatar">{{ iniciales }}</span>
           <span class="usuario-nombre">{{ session.nombre }}</span>
           {{ icono('chevron') }}
-        </div>
+        </a>
       </header>
 
       <main class="principal">
@@ -76,6 +89,23 @@
 
   </div>
   <div class="lateral-velo" hidden></div>
+  <script>
+    // Botón modo claro / oscuro
+    (function () {
+      var btn = document.querySelector('.barra-tema'), raiz = document.documentElement;
+      function etiqueta() {
+        var oscuro = raiz.getAttribute('data-tema') === 'oscuro';
+        btn.setAttribute('aria-label', oscuro ? 'Cambiar a modo claro' : 'Cambiar a modo oscuro');
+      }
+      etiqueta();
+      btn.addEventListener('click', function () {
+        var oscuro = raiz.getAttribute('data-tema') === 'oscuro';
+        if (oscuro) raiz.removeAttribute('data-tema'); else raiz.setAttribute('data-tema', 'oscuro');
+        try { localStorage.setItem('tema', oscuro ? 'claro' : 'oscuro'); } catch (e) {}
+        etiqueta();
+      });
+    })();
+  </script>
   <script>
     (function () {
       var b = document.body, velo = document.querySelector('.lateral-velo');

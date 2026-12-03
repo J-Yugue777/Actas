@@ -689,6 +689,7 @@ tbody tr:last-child td { border-bottom: 0; }
 .barra { box-shadow: 0 1px 0 var(--borde), 0 6px 18px rgba(11, 74, 44, 0.04); }
 .usuario { padding-right: 0.5rem; transition: background 0.15s; }
 .usuario:hover { background: #f0f5f2; }
+a.usuario { text-decoration: none; cursor: pointer; }
 
 /* Títulos */
 .principal h1 { font-size: 2rem; }

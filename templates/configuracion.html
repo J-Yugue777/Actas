@@ -1,6 +1,6 @@
 {% extends 'base_app.html' %}
 {% set menu_activo = 'configuracion' %}
-{% block titulo %}Configuración | Actas SENA{% endblock %}
+{% block titulo %}Perfil | Actas SENA{% endblock %}
 
 {% block contenido %}
 {% for mensaje in get_flashed_messages(category_filter=['ok']) %}
@@ -10,7 +10,7 @@
   <div class="alerta" role="alert">{{ mensaje }}</div>
 {% endfor %}
 
-<h1>Configuración</h1>
+<h1>Perfil</h1>
 <p class="sub">Tu perfil.</p>
 
 <section class="panel">

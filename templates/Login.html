@@ -1,15 +1,9 @@
 {% from '_iconos.html' import icono %}
 {#
-  Para cambiar las fotos del carrusel: copia tus imágenes en static/img/carrusel/
-  y edita esta lista (archivo, título y texto de cada diapositiva).
-  Recomendado: JPG horizontal de 1600 px de ancho o más, menos de 400 KB cada una.
+  Carrusel: las imágenes están en static/img/. Para cambiarlas o agregar más,
+  edita esta lista (solo el nombre del archivo).
 #}
-{% set diapositivas = [
-  {'archivo': 'carrusel/1.jpg', 'titulo': 'Formación profesional integral', 'texto': 'Aprendices e instructores construyendo el futuro del país.'},
-  {'archivo': 'carrusel/2.jpg', 'titulo': 'Instructores y aprendices',      'texto': 'Cada reunión y cada compromiso quedan registrados en un acta.'},
-  {'archivo': 'carrusel/3.jpg', 'titulo': 'Centros de formación',           'texto': 'Tus actas disponibles donde las necesites, de forma segura.'},
-  {'archivo': 'sede.jpg',       'titulo': 'Nuestras sedes',                 'texto': 'Servicio Nacional de Aprendizaje, presente en todo el territorio.'}
-] %}
+{% set diapositivas = ['1.jpg', '2.jpg', '3.jpg'] %}
 <!DOCTYPE html>
 <html lang="es">
 <head>
@@ -37,19 +31,15 @@
       </div>
 
       <section class="carrusel" aria-roledescription="carrusel" aria-label="Imágenes del SENA">
-        {% for d in diapositivas %}
+        {% for archivo in diapositivas %}
         <figure class="slide {{ 'activa' if loop.first }}" aria-roledescription="diapositiva" aria-label="{{ loop.index }} de {{ diapositivas|length }}">
-          <div class="slide-foto" style="--img: url('{{ url_for('static', filename='img/' ~ d.archivo) }}')"></div>
-          <figcaption class="slide-texto">
-            <h3>{{ d.titulo }}</h3>
-            <p>{{ d.texto }}</p>
-          </figcaption>
+          <div class="slide-foto" style="--img: url('{{ url_for('static', filename='img/' ~ archivo) }}')"></div>
         </figure>
         {% endfor %}
 
         <div class="carrusel-ctrl">
           <div class="carrusel-puntos" role="tablist" aria-label="Elegir imagen">
-            {% for d in diapositivas %}
+            {% for archivo in diapositivas %}
             <button type="button" role="tab" aria-label="Ir a la imagen {{ loop.index }}" aria-current="{{ 'true' if loop.first else 'false' }}"></button>
             {% endfor %}
           </div>

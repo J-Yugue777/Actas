@@ -1,0 +1,95 @@
+/* =========================================================
+   Modo oscuro · se activa con <html data-tema="oscuro">
+   Se carga al final: sobrescribe las variables de style.css y los
+   pocos colores claros que están escritos a mano en los otros CSS.
+   ========================================================= */
+html[data-tema="oscuro"] {
+  color-scheme: dark;
+
+  --fondo: #0e1512;
+  --superficie: #16201b;
+  --borde: #2a3832;
+  --texto: #e4ece8;
+  --texto-suave: #9cb0a5;
+  --azul-titulo: #e4ece8;
+
+  --verde: #3d9a0d;
+  --verde-hover: #4aae17;
+  --verde-texto: #6fd13a;
+  --verde-claro: #1d3516;
+  --cian-claro: #12343b;
+  --azul: #5cc3e0;
+  --azul-claro: #12323c;
+  --rojo: #e2584a;
+  --rojo-claro: #3b1a17;
+  --amarillo: #f3c64a;
+  --amarillo-claro: #3a2f0d;
+  --morado: #b7a0ee;
+  --morado-claro: #2a2142;
+
+  --sombra: 0 1px 2px rgba(0, 0, 0, 0.4), 0 4px 16px rgba(0, 0, 0, 0.3);
+  --sombra-fuerte: 0 2px 4px rgba(0, 0, 0, 0.5), 0 12px 28px rgba(0, 0, 0, 0.45);
+}
+
+/* Barra superior, controles y superficies con color escrito a mano */
+html[data-tema="oscuro"] .barra { background: var(--superficie); box-shadow: 0 1px 0 var(--borde); }
+html[data-tema="oscuro"] .barra-campana:hover,
+html[data-tema="oscuro"] .barra-tema:hover,
+html[data-tema="oscuro"] .barra-menu:hover,
+html[data-tema="oscuro"] .usuario:hover { background: #22302a; }
+
+html[data-tema="oscuro"] input,
+html[data-tema="oscuro"] select,
+html[data-tema="oscuro"] textarea,
+html[data-tema="oscuro"] .lista-dinamica input,
+html[data-tema="oscuro"] .lista-dinamica table select,
+html[data-tema="oscuro"] .barra-filtros select,
+html[data-tema="oscuro"] .btn-sec,
+html[data-tema="oscuro"] .modal,
+html[data-tema="oscuro"] .firma-img {
+  background-color: var(--superficie);
+  color: var(--texto);
+  border-color: var(--borde);
+}
+html[data-tema="oscuro"] input::placeholder { color: #6f8579; }
+html[data-tema="oscuro"] input:hover:not(:focus-visible),
+html[data-tema="oscuro"] select:hover:not(:focus-visible) { border-color: #3d5147; }
+html[data-tema="oscuro"] input[type="file"],
+html[data-tema="oscuro"] .adjuntar,
+html[data-tema="oscuro"] #mensaje:not(:empty),
+html[data-tema="oscuro"] .campo input[type="file"] { background: #111a16; border-color: #34463d; }
+html[data-tema="oscuro"] .adjunto-miniatura { background: #22302a; }
+html[data-tema="oscuro"] .pestanas { background: #1c2924; }
+html[data-tema="oscuro"] .barra-pista { background: #22302a; }
+
+/* Tablas y listas */
+html[data-tema="oscuro"] td,
+html[data-tema="oscuro"] .compromisos li,
+html[data-tema="oscuro"] .tabla-scroll th { border-color: var(--borde); }
+html[data-tema="oscuro"] tbody tr:hover,
+html[data-tema="oscuro"] .compromisos li:hover { background: #1c2924; }
+html[data-tema="oscuro"] .panel { border-color: var(--borde); }
+
+/* Íconos e insignias con fondo claro fijo */
+html[data-tema="oscuro"] .dato-icono.azul,
+html[data-tema="oscuro"] .insignia.azul,
+html[data-tema="oscuro"] .tarjeta-estado.azul .estado-icono { background: var(--azul-claro); color: var(--azul); }
+html[data-tema="oscuro"] .insignia.verde { color: #8fe05a; }
+html[data-tema="oscuro"] .dato-valor.azul { color: var(--azul); }
+html[data-tema="oscuro"] .insignia.gris { background: #26332d; color: #b5c4bb; }
+html[data-tema="oscuro"] .quitar:hover { background: #4a1f1b; }
+
+/* Botón de tema (sol / luna) */
+.barra-tema {
+  display: grid; place-items: center; width: 2.4rem; height: 2.4rem; padding: 0;
+  color: var(--azul-titulo); background: transparent; border: 0; border-radius: 50%; cursor: pointer;
+  transition: background 0.15s;
+}
+.barra-tema:hover { background: #e9f0ec; }
+.barra-tema:focus-visible { outline: 3px solid var(--verde-sena); outline-offset: 2px; }
+.barra-tema svg { width: 1.2rem; height: 1.2rem; }
+.barra-tema .ico-sol { display: none; }
+html[data-tema="oscuro"] .barra-tema .ico-sol { display: block; }
+html[data-tema="oscuro"] .barra-tema .ico-luna { display: none; }
+
+body, .barra, .panel { transition: background-color 0.2s, color 0.2s; }

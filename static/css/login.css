@@ -40,14 +40,6 @@
   background: linear-gradient(to top, rgba(11, 74, 44, 0.85), rgba(15, 97, 57, 0.35));
 }
 
-.slide-texto { position: relative; z-index: 2; padding: 0 2.5rem 4.2rem; color: #fff; text-align: left; max-width: 30rem; }
-.slide-texto h3 { font-family: "Montserrat", sans-serif; font-size: 1.35rem; font-weight: 800; }
-.slide-texto h3::before {
-  content: ""; display: block; width: 2.4rem; height: 4px; margin-bottom: 0.7rem; border-radius: 4px;
-  background: linear-gradient(90deg, var(--amarillo-sena), var(--verde-sena));
-}
-.slide-texto p { margin-top: 0.35rem; font-size: 0.9rem; color: #dff2e5; }
-
 /* Controles */
 .carrusel-ctrl { position: absolute; z-index: 3; left: 2.5rem; right: 2.5rem; bottom: 1.4rem; display: flex; align-items: center; gap: 0.6rem; }
 .carrusel-puntos { display: flex; gap: 0.45rem; margin-right: auto; }
