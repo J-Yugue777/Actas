@@ -28,6 +28,13 @@ def transaccion():
     try:
         with conn:
             with conn.cursor() as cur:
+                # Permite que los triggers de auditoría identifiquen al usuario autenticado.
+                try:
+                    from flask import has_request_context, session
+                    if has_request_context() and session.get("usuario_id"):
+                        cur.execute("SELECT set_config('app.usuario_id', %s, TRUE)", (str(session["usuario_id"]),))
+                except (ImportError, RuntimeError):
+                    pass
                 yield cur
     finally:
         conn.close()

@@ -174,3 +174,5 @@ code {
 .vacio-ilustrado .vacio-icono .icono { width: 2.1rem; height: 2.1rem; }
 .vacio-ilustrado h2 { font-size: 1.4rem; color: var(--azul-titulo); }
 .vacio-ilustrado .btn-primario { margin-top: 0.8rem; }
+
+.acciones-admin{display:flex;flex-wrap:wrap;gap:12px;padding:18px}.acciones-admin .btn-sec{display:inline-flex;align-items:center;gap:8px;text-decoration:none}.contador{display:inline-block;margin-left:5px;padding:1px 7px;border-radius:20px;background:#d62828;color:#fff;font-size:11px}

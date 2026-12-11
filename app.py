@@ -9,6 +9,9 @@ from actas import actas_bp
 from seguridad import creacion_requerida, login_requerido
 from db import buscar_usuario_por_correo, transaccion
 import secciones
+from admin import admin_bp
+from notificaciones import notificaciones_bp
+from auditoria import registrar_evento
 
 load_dotenv()
 
@@ -21,6 +24,8 @@ app.config.update(
     # SESSION_COOKIE_SECURE=True,  # actívalo cuando uses HTTPS en producción
 )
 app.register_blueprint(actas_bp)
+app.register_blueprint(admin_bp)
+app.register_blueprint(notificaciones_bp)
 secciones.registrar(app)
 
 
@@ -66,6 +71,7 @@ def login():
         session["usuario_id"] = usuario["id"]
         session["nombre"] = f'{usuario["nombre"]} {usuario["apellido"]}'
         session["rol"] = usuario["rol"]
+        registrar_evento("inicio_sesion", "Autenticación", "El usuario inició sesión correctamente", usuario_id=usuario["id"])
         return redirect(url_for("inicio"))
 
     return render_template("Login.html", correo="")
@@ -204,3 +210,15 @@ def logout():
 if __name__ == "__main__":
     print("Iniciando servidor ...")
     app.run(debug=True, host="0.0.0.0", port=5000)
+
+@app.context_processor
+def notificaciones_contexto():
+    if "usuario_id" not in session:
+        return {}
+    try:
+        with transaccion() as cur:
+            cur.execute("SELECT COUNT(*) AS n FROM notificaciones WHERE usuario_id=%s AND leida=FALSE", (session["usuario_id"],))
+            return {"notificaciones_pendientes": cur.fetchone()["n"]}
+    except Exception:
+        app.logger.exception("No se pudo consultar el contador de notificaciones")
+        return {"notificaciones_pendientes": 0}

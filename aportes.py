@@ -96,7 +96,7 @@ def agregar_compromiso(acta_id):
                 return _volver(acta_id, "compromisos")
             cur.execute(
                 "INSERT INTO acta_compromisos "
-                "(acta_id, actividad, fecha_entrega, responsable_id, completado, creado_por) "
+                "(acta_id, actividad, fecha_entrega, responsable_id, completado, registrado_por) "
                 "VALUES (%s, %s, %s, %s, FALSE, %s)",
                 (acta_id, actividad, fecha, responsable_id, usuario_id),
             )
@@ -118,13 +118,13 @@ def eliminar_compromiso(acta_id, compromiso_id):
                 flash("El acta ya no está abierta: no se pueden quitar compromisos.", "error")
                 return _volver(acta_id, "compromisos")
             cur.execute(
-                "SELECT creado_por FROM acta_compromisos WHERE id = %s AND acta_id = %s",
+                "SELECT registrado_por FROM acta_compromisos WHERE id = %s AND acta_id = %s",
                 (compromiso_id, acta_id),
             )
             fila = cur.fetchone()
             if fila is None:
                 flash("Ese compromiso ya no existe.", "error")
-            elif fila["creado_por"] != usuario_id and not acceso["es_lider"]:
+            elif fila["registrado_por"] != usuario_id and not acceso["es_lider"]:
                 abort(403)  # solo quien lo registró o el líder del acta
             else:
                 cur.execute("DELETE FROM acta_compromisos WHERE id = %s", (compromiso_id,))

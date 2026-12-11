@@ -191,7 +191,7 @@ def usuarios():
         roles = cur.fetchall()
         cur.execute(
             f"""
-            SELECT u.nombre, u.apellido, u.correo, u.tipo_vinculacion,
+            SELECT u.id, u.nombre, u.apellido, u.correo, u.tipo_vinculacion,
                    u.telefono, u.activo, r.nombre AS rol
             FROM usuarios u
             JOIN roles r ON r.id = u.rol_id

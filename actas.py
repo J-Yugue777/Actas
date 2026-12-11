@@ -15,6 +15,7 @@ from reportlab.platypus import Image, Paragraph, SimpleDocTemplate, Spacer
 import pdf_gorf084
 from seguridad import ROLES_ACCESO_GLOBAL, creacion_requerida, login_requerido
 from db import get_connection
+from auditoria import registrar_evento
 
 actas_bp = Blueprint("actas", __name__)
 
@@ -133,6 +134,7 @@ class GORF084V2:
         try:
             # "with conn" hace commit si todo sale bien y rollback si hay error
             with conn, conn.cursor() as cur:
+                cur.execute("SELECT set_config('app.usuario_id', %s, TRUE)", (str(usuario_id),))
                 cur.execute("""
                     INSERT INTO actas (nombre_comite, ciudad, fecha, hora_inicio, hora_fin,
                         lugar_enlace, direccion_regional, agenda, objetivo_de_reunion, desarrollo,
@@ -223,6 +225,29 @@ def recibir_acta():
     try:
         acta_v2 = GORF084V2.from_html(datos)
         acta_id, pdf = acta_v2.procesar(session["usuario_id"])
+        # Notificar a los integrantes de la ficha cuando la ficha existe en los catálogos.
+        # Si la ficha aún no está relacionada con un equipo, el acta se crea normalmente.
+        try:
+            conn = get_connection()
+            try:
+                with conn, conn.cursor() as cur:
+                    cur.execute("""INSERT INTO notificaciones
+                        (usuario_id, acta_id, tipo, titulo, mensaje, url_destino)
+                        SELECT DISTINCT ei.usuario_id, %s, 'acta_pendiente',
+                               'Nuevo aporte de acta',
+                               'Hay un acta disponible para diligenciar en tu ficha ' || %s,
+                               '/notificaciones'
+                        FROM fichas f
+                        JOIN equipo_ficha ef ON ef.ficha_id=f.id
+                        JOIN equipo_integrantes ei ON ei.equipo_ejecutor_id=ef.equipo_ejecutor_id
+                        JOIN usuarios u ON u.id=ei.usuario_id AND u.activo=TRUE
+                        WHERE f.numero=%s AND ei.usuario_id<>%s""",
+                        (acta_id, acta_v2.ficha, acta_v2.ficha, session["usuario_id"]))
+            finally:
+                conn.close()
+        except Exception:
+            current_app.logger.exception("El acta se creó, pero no se pudieron generar sus notificaciones")
+        registrar_evento("crear_acta", "Actas", f"Creó el acta {acta_id}", acta_id)
         return jsonify({"id": acta_id, "pdf": os.path.basename(pdf),
                         "anexos": acta_v2.anexos_guardados})
     except Exception:

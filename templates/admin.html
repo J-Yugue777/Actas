@@ -1,0 +1,12 @@
+{% extends 'base_app.html' %}{% from '_iconos.html' import icono %}{% set menu_activo='admin' %}
+{% block titulo %}Administración | Actas SENA{% endblock %}
+{% block contenido %}
+<div class="encabezado-acta"><div><h1>Administración</h1><p class="sub">Resumen general y actividad del aplicativo.</p></div></div>
+<section class="resumen">
+{% for titulo,valor,ico in [('Usuarios',usuarios.total,'users'),('Usuarios activos',usuarios.activos,'user-check'),('Usuarios inactivos',usuarios.inactivos,'user-x'),('Actas registradas',actas.total,'file-text'),('Actas abiertas',actas.abiertas,'folder-open'),('Actas cerradas',actas.cerradas,'check-circle'),('Eventos de auditoría',actividad.total,'activity'),('Eventos de hoy',actividad.hoy,'clock')] %}
+<article class="dato"><span class="dato-icono verde">{{ icono(ico) }}</span><div><p class="dato-titulo">{{ titulo }}</p><p class="dato-valor">{{ valor }}</p></div></article>
+{% endfor %}</section>
+<div class="paneles">
+<section class="panel"><header class="panel-cab"><h2>Accesos administrativos</h2></header><div class="acciones-admin"><a class="btn-sec" href="{{ url_for('usuarios') }}">{{ icono('users') }} Gestionar usuarios</a><a class="btn-sec" href="{{ url_for('admin.auditoria') }}">{{ icono('activity') }} Ver auditoría</a><a class="btn-sec" href="{{ url_for('reportes') }}">{{ icono('chart') }} Reportes generales</a></div></section>
+<section class="panel"><header class="panel-cab"><h2>Actividad reciente</h2><a href="{{ url_for('admin.auditoria') }}">Ver todo</a></header><div class="tabla-scroll"><table><thead><tr><th>Fecha y hora</th><th>Usuario</th><th>Actividad</th><th>Módulo</th></tr></thead><tbody>{% for e in recientes %}<tr><td>{{ e.creado_en.strftime('%d/%m/%Y %H:%M:%S') }}</td><td>{{ e.usuario }}</td><td>{{ e.descripcion }}</td><td>{{ e.modulo }}</td></tr>{% else %}<tr><td colspan="4">Todavía no hay eventos registrados.</td></tr>{% endfor %}</tbody></table></div></section>
+</div>{% endblock %}

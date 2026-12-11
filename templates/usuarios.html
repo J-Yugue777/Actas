@@ -32,7 +32,7 @@
   <div class="tabla-scroll">
     <table>
       <thead>
-        <tr><th>Nombre</th><th>Correo</th><th>Rol</th><th>Vinculación</th><th>Teléfono</th><th>Estado</th></tr>
+        <tr><th>Nombre</th><th>Correo</th><th>Rol</th><th>Vinculación</th><th>Teléfono</th><th>Estado</th><th>Acción</th></tr>
       </thead>
       <tbody>
         {% for u in usuarios %}
@@ -48,9 +48,10 @@
           <td>{{ u.tipo_vinculacion or '—' }}</td>
           <td>{{ u.telefono or '—' }}</td>
           <td><span class="insignia {{ 'verde' if u.activo else 'rojo' }}">{{ 'Activo' if u.activo else 'Inactivo' }}</span></td>
+          <td><form method="post" action="{{ url_for('admin.cambiar_estado_usuario', usuario_id=u.id) }}"><input type="hidden" name="activo" value="{{ '0' if u.activo else '1' }}"><button class="btn-sec" type="submit">{{ 'Desactivar' if u.activo else 'Activar' }}</button></form></td>
         </tr>
         {% else %}
-        <tr><td colspan="6" class="vacio-celda">No hay usuarios con esos filtros.</td></tr>
+        <tr><td colspan="7" class="vacio-celda">No hay usuarios con esos filtros.</td></tr>
         {% endfor %}
       </tbody>
     </table>
@@ -58,3 +59,4 @@
   <p class="nota-numero">Para crear usuarios nuevos usa el script <code>crear_usuario.py</code>.</p>
 </section>
 {% endblock %}
+
