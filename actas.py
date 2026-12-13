@@ -163,7 +163,7 @@ class GORF084V2:
         return self.id
 
     # ---------- 2) Crear el PDF con el formato GOR-F-084 V02 (ver pdf_gorf084.py) ----------
-    def generar_pdf(self):
+    def generar_pdf(self, codigo_formato=None):
         compromisos = [
             {"actividad": a, "fecha": f, "responsable": r, "firma": s}
             for a, f, r, s in zip_longest(
@@ -187,7 +187,7 @@ class GORF084V2:
             "desarrollo": self.desarrollo, "conclusiones": self.conclusiones,
             "compromisos": compromisos, "aprobacion_decisiones": self.aprobacion_decisiones,
             "asistentes": asistentes, "anexos": self.anexos,
-        })
+        }, codigo_formato=codigo_formato)
         nombre_pdf = f"acta_{self.id if self.id else 'sin_id'}.pdf"
         self.pdf_ruta = os.path.join(PDF_DIR, nombre_pdf)
         with open(self.pdf_ruta, "wb") as archivo:
@@ -196,10 +196,28 @@ class GORF084V2:
 
     # ---------- 3) Flujo completo ----------
     def procesar(self, usuario_id):
-        """Envía los datos a la BD, crea el PDF y guarda la ruta del PDF."""
-        self.guardar_en_bd(usuario_id)
-        self.generar_pdf()
+        """Crea el acta usando y conservando la versión de plantilla vigente."""
+        # VAL-022: no crear un PDF si el administrador aún no ha cargado una plantilla vigente.
+        conn = get_connection()
+        try:
+            with conn.cursor() as cur:
+                cur.execute("SELECT id, codigo, version FROM plantillas_formatos WHERE vigente=TRUE")
+                plantilla = cur.fetchone()
+        finally:
+            conn.close()
+        if not plantilla:
+            raise RuntimeError("No hay una plantilla PDF vigente. Solicita al administrador que cargue una versión.")
 
+        self.guardar_en_bd(usuario_id)
+        conn = get_connection()
+        try:
+            with conn, conn.cursor() as cur:
+                cur.execute("UPDATE actas SET plantilla_formato_id=%s WHERE id=%s",
+                            (plantilla['id'], self.id))
+        finally:
+            conn.close()
+
+        self.generar_pdf(codigo_formato=f"{plantilla['codigo']} {plantilla['version']}")
         conn = get_connection()
         try:
             with conn, conn.cursor() as cur:
@@ -250,6 +268,8 @@ def recibir_acta():
         registrar_evento("crear_acta", "Actas", f"Creó el acta {acta_id}", acta_id)
         return jsonify({"id": acta_id, "pdf": os.path.basename(pdf),
                         "anexos": acta_v2.anexos_guardados})
+    except RuntimeError as error:
+        return jsonify({"error": str(error)}), 409
     except Exception:
         current_app.logger.exception("Error al procesar el acta")
         return jsonify({"error": "No pudimos guardar el acta. Revisa los datos e intenta de nuevo."}), 500
@@ -265,6 +285,11 @@ def descargar_pdf(acta_id):
                 cur.execute("SELECT * FROM actas WHERE id=%s", (acta_id,))
                 fila = cur.fetchone()
                 anexos = []
+                plantilla = None
+                if fila and fila.get("plantilla_formato_id"):
+                    cur.execute("SELECT codigo, version FROM plantillas_formatos WHERE id=%s",
+                                (fila["plantilla_formato_id"],))
+                    plantilla = cur.fetchone()
                 if fila:
                     cur.execute("SELECT nombre, tipo, contenido FROM actas_anexos "
                                 "WHERE acta_id=%s ORDER BY id", (acta_id,))
@@ -280,17 +305,25 @@ def descargar_pdf(acta_id):
     if not _puede_ver(fila["creado_por"]):
         abort(403)
 
-    # Se arma de nuevo desde la base: así las actas anteriores también salen con el formato
-    # GOR-F-084 V02. Si algo falla, se entrega el PDF que se guardó al crear el acta.
+    # RF-014: el PDF guardado es la instantánea del acta y de la versión
+    # vigente en el momento de su creación. No se reconstruye con una versión
+    # posterior, porque eso alteraría visualmente un documento histórico.
+    ruta = fila.get("pdf_ruta")
+    if ruta and os.path.isfile(ruta):
+        respuesta = send_file(ruta, as_attachment=True,
+                              download_name=f"acta_{acta_id}.pdf", mimetype="application/pdf")
+        respuesta.headers["Cache-Control"] = "private, no-store"
+        return respuesta
+
+    # Recuperación para instalaciones antiguas donde el PDF guardado ya no exista.
     try:
-        contenido = pdf_gorf084.generar_pdf(pdf_gorf084.datos_desde_fila(fila, anexos))
+        contenido = pdf_gorf084.generar_pdf(
+            pdf_gorf084.datos_desde_fila(fila, anexos),
+            codigo_formato=(f"{plantilla['codigo']} {plantilla['version']}" if plantilla else None),
+        )
     except Exception:
-        current_app.logger.exception("No se pudo armar el PDF del acta %s; se entrega el guardado", acta_id)
-        ruta = fila.get("pdf_ruta")
-        if not ruta or not os.path.exists(ruta):
-            abort(500)
-        return send_file(ruta, as_attachment=True, download_name=f"acta_{acta_id}.pdf",
-                         mimetype="application/pdf")
+        current_app.logger.exception("No se pudo reconstruir el PDF del acta %s", acta_id)
+        abort(500)
 
     respuesta = send_file(io.BytesIO(contenido), as_attachment=True,
                           download_name=f"acta_{acta_id}.pdf", mimetype="application/pdf")

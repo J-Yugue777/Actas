@@ -1,10 +1,10 @@
 {% extends 'base_app.html' %}
 {% set menu_activo = 'crear' %}
-{% block titulo %}Crear acta | Actas SENA{% endblock %}
+{% block titulo %}{{ titulo_formato or "Crear acta | Actas SENA" }}{% endblock %}
 
 {% block contenido %}
 <a href="{{ url_for('inicio') }}" class="btn-sec btn-volver" id="btnVolver">&larr; Volver</a>
-<h1>Acta de reunión GOR-F084 V2</h1>
+<h1>{{ titulo_formato or "Acta de reunión GOR-F084 V2" }}</h1>
 <p class="sub">Completa los datos de la reunión, agrega los compromisos y los asistentes, y envía el acta para generar el PDF.</p>
 
 <form id="formActa" class="acta-form">

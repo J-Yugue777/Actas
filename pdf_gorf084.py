@@ -33,7 +33,7 @@ CODIGO_FORMATO = "GOR-F-084 V02"
 PROGRAMAS_POR_FICHA = {
     "3210115": "TÉCNICO EN SISTEMAS",
 }
-LOGO = Path(__file__).resolve().parent / "static" / "img" / "logo-acta-pdf.png"
+LOGO = Path(__file__).resolve().parent / "static" / "img" / "logo-sena-color.png"
 
 # ------------------------------------------------------------------ medidas
 # Tomadas del Word: carta, márgenes de 2 cm, cuadro de 9967 twips de ancho.
@@ -229,6 +229,10 @@ def normalizar(crudo):
                        "contenido": contenido})
 
     ficha = str(crudo.get("ficha") or "").strip()
+    regional = str(crudo.get("direccion_regional") or "").strip()
+    # El rótulo institucional ya se imprime en la celda; evita duplicarlo si
+    # el usuario también lo escribió dentro del campo de dirección.
+    regional = re.sub(r"^DIRECCIÓN\s+GENERAL\s*/\s*REGIONAL\s*/\s*", "", regional, flags=re.IGNORECASE)
     return {
         "id": crudo.get("id"),
         "ficha": ficha,
@@ -239,10 +243,13 @@ def normalizar(crudo):
         "hora_inicio": _texto_hora(crudo.get("hora_inicio")),
         "hora_fin": _texto_hora(crudo.get("hora_fin")),
         "lugar": str(crudo.get("lugar_enlace") or "").strip(),
-        "regional": str(crudo.get("direccion_regional") or "").strip(),
+        "regional": regional,
         "agenda": _items(crudo.get("agenda")),
         "objetivos": _items(crudo.get("objetivos_de_reunion")),
         "desarrollo": str(crudo.get("desarrollo") or ""),
+        # Campo opcional: versiones futuras del formulario pueden separar el
+        # desarrollo general del desarrollo detallado de cada punto de agenda.
+        "desarrollo_agenda": str(crudo.get("desarrollo_agenda") or ""),
         "conclusiones": str(crudo.get("conclusiones") or ""),
         "compromisos": compromisos,
         "resultado": str(crudo.get("aprobacion_decisiones") or "").strip(),
@@ -259,7 +266,8 @@ def datos_desde_fila(fila, anexos):
         "fecha": fila.get("fecha"), "hora_inicio": fila.get("hora_inicio"), "hora_fin": fila.get("hora_fin"),
         "lugar_enlace": fila.get("lugar_enlace"), "direccion_regional": fila.get("direccion_regional"),
         "agenda": fila.get("agenda"), "objetivos_de_reunion": fila.get("objetivo_de_reunion"),
-        "desarrollo": fila.get("desarrollo"), "conclusiones": fila.get("conclusiones"),
+        "desarrollo": fila.get("desarrollo"), "desarrollo_agenda": fila.get("desarrollo_agenda"),
+        "conclusiones": fila.get("conclusiones"),
         "compromisos": fila.get("compromisos"), "aprobacion_decisiones": fila.get("aprobacion_decisiones"),
         "asistentes": fila.get("asistentes"),
         "anexos": [{"nombre": x.get("nombre"), "tipo": x.get("tipo"), "contenido": x.get("contenido")}
@@ -369,10 +377,20 @@ def _todo(cuadro):
 
 
 def _titulo_acta(d):
-    linea1 = f"ACTA No. {int(d['id']):03d}" if str(d["id"] or "").isdigit() else "ACTA"
-    if d["ficha"]:
-        linea1 += f" - FICHA {d['ficha']}"
-    return f"{_html(linea1)}<br/>{_html(d['programa'])}" if d["programa"] else _html(linea1)
+    """Replica el encabezado del documento de referencia sin fijar datos de ejemplo."""
+    nombre = _limpiar(d.get("nombre") or "").strip()
+    ficha = _limpiar(d.get("ficha") or "").strip()
+    # El documento entregado usa "ACTA DE CIERRE FICHA ...". Se conserva esa
+    # denominación cuando el nombre de la reunión identifica un cierre; para
+    # reuniones ordinarias se usa un título institucional genérico.
+    if "cierre" in nombre.casefold():
+        titulo = f"ACTA DE CIERRE FICHA {ficha}" if ficha else "ACTA DE CIERRE"
+    else:
+        titulo = "ACTA DE REUNIÓN"
+        if ficha:
+            titulo += f" - FICHA {ficha}"
+    programa = d.get("programa") or ""
+    return f"{_html(titulo)}<br/>{_html(programa)}" if programa else _html(titulo)
 
 
 # --------------------------------------------------- cuadro principal (Word)
@@ -429,6 +447,19 @@ def _cuadro_principal(d):
     des.completar(ini, 105)
     des.caja(ini, des.n - 1)
     piezas += [CondPageBreak(des.alto_inicial(3)), des.tabla()]
+
+    # En el Word de referencia aparece un bloque adicional "DESARROLLO DE LA
+    # AGENDA". No duplicamos el campo desarrollo: solo se imprime si el sistema
+    # entrega explícitamente desarrollo_agenda.
+    if d.get("desarrollo_agenda", "").strip():
+        agenda = Cuadro(COLUMNAS)
+        r = agenda.fila([Paragraph("DESARROLLO DE LA AGENDA", E_CENTRO)], minimo=16.4, uniones=todo)
+        agenda.caja(r, r)
+        ini_agenda = agenda.n
+        _filas_de_texto(agenda, d["desarrollo_agenda"])
+        agenda.completar(ini_agenda, 75)
+        agenda.caja(ini_agenda, agenda.n - 1)
+        piezas += [CondPageBreak(agenda.alto_inicial(3)), agenda.tabla()]
 
     con = Cuadro(COLUMNAS)       # sin línea inferior: debajo sigue otro bloque, como en el Word
     r = con.fila([Paragraph("CONCLUSIONES", E_CENTRO)], uniones=todo)
@@ -529,16 +560,19 @@ def _bloque_anexos(d):
 def _decorar(lienzo, doc):
     lienzo.saveState()
     if LOGO.is_file():
-        # Misma posición y tamaño que el logo del encabezado del Word
-        lienzo.drawImage(str(LOGO), 7.96 * cm, PAGINA_ALTO - 0.62 * cm - 1.65 * cm,
-                         width=1.69 * cm, height=1.65 * cm, mask="auto")
+        # Logotipo institucional SENA centrado, como en el encabezado del Word.
+        ancho_logo, alto_logo = 1.70 * cm, 1.70 * cm
+        lienzo.drawImage(str(LOGO), (PAGINA_ANCHO - ancho_logo) / 2,
+                         PAGINA_ALTO - 0.55 * cm - alto_logo,
+                         width=ancho_logo, height=alto_logo, mask="auto",
+                         preserveAspectRatio=True, anchor="c")
     lienzo.setFont(NORMAL, 8)
-    lienzo.drawCentredString(PAGINA_ANCHO / 2, 41, CODIGO_FORMATO)
+    lienzo.drawCentredString(PAGINA_ANCHO / 2, 41, getattr(doc, "codigo_formato", CODIGO_FORMATO))
     lienzo.restoreState()
 
 
-def generar_pdf(crudo):
-    """Devuelve los bytes del PDF del acta. `crudo`: datos del formulario o de datos_desde_fila()."""
+def generar_pdf(crudo, codigo_formato=None):
+    """Devuelve los bytes del PDF del acta. `codigo_formato` identifica la versión vigente."""
     d = normalizar(crudo)
     historia = _cuadro_principal(d) + _bloque_compromisos(d) + _bloque_asistentes(d) + _bloque_anexos(d)
 
@@ -551,6 +585,7 @@ def generar_pdf(crudo):
     )
     marco = Frame(MARGEN_X, MARGEN_INFERIOR, ANCHO, PAGINA_ALTO - MARGEN_SUPERIOR - MARGEN_INFERIOR,
                   leftPadding=0, rightPadding=0, topPadding=0, bottomPadding=0, id="cuadro")
+    doc.codigo_formato = codigo_formato or CODIGO_FORMATO
     doc.addPageTemplates([PageTemplate(id="acta", frames=[marco], onPage=_decorar)])
     doc.build(historia)
     return memoria.getvalue()

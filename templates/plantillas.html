@@ -1,0 +1,30 @@
+{% extends 'base_app.html' %}{% set menu_activo='admin' %}
+{% block titulo %}Versiones de plantillas | Actas SENA{% endblock %}
+{% block contenido %}
+<div class="encabezado-acta"><div><h1>Versiones de plantillas</h1><p class="sub">Carga el PDF publicado por Calidad y administra cuál versión queda vigente.</p></div><a class="btn-sec" href="{{ url_for('admin.dashboard') }}">Volver a administración</a></div>
+{% with mensajes = get_flashed_messages(with_categories=true) %}
+{% if mensajes %}
+  <div class="mensajes-plantillas" role="status" aria-live="polite" style="margin-bottom:1rem">
+    {% for categoria, mensaje in mensajes %}
+      <div class="alerta {{ 'alerta-error' if categoria == 'error' else 'alerta-ok' }}" style="padding:.85rem 1rem;margin:.4rem 0;border-radius:8px;border:1px solid {{ '#b42318' if categoria == 'error' else '#16803c' }};background:{{ '#fff1f0' if categoria == 'error' else '#effaf2' }};color:{{ '#8a1c13' if categoria == 'error' else '#14532d' }}">{{ mensaje }}</div>
+    {% endfor %}
+  </div>
+{% endif %}
+{% endwith %}
+<section class="panel" style="margin-bottom:1.25rem">
+  <header class="panel-cab"><h2>Cargar nueva versión</h2></header>
+  <form method="post" action="{{ url_for('admin.cargar_plantilla') }}" enctype="multipart/form-data" class="formulario">
+    <div class="grid-formulario">
+      <label>Código del formato *<input name="codigo" maxlength="40" placeholder="Ej. GOR-F-084" required></label>
+      <label>Versión *<input name="version" maxlength="20" placeholder="Ej. V03" required></label>
+      <label style="grid-column:1/-1">Archivo PDF de la plantilla *<input type="file" name="archivo_pdf" accept="application/pdf,.pdf" required><small>PDF máximo 15 MB. Se conserva en el historial; no se reemplazan versiones anteriores.</small></label>
+    </div>
+    <button class="btn-principal" type="submit">Cargar y activar versión</button>
+  </form>
+</section>
+<section class="panel"><header class="panel-cab"><h2>Historial de versiones</h2></header>
+<div class="tabla-scroll"><table><thead><tr><th>Código</th><th>Versión</th><th>Archivo</th><th>Páginas</th><th>Fecha de carga</th><th>Registró</th><th>Estado</th><th>Acciones</th></tr></thead><tbody>
+{% for p in versiones %}<tr><td>{{ p.codigo }}</td><td>{{ p.version }}</td><td>{{ p.nombre_archivo }}</td><td>{{ p.paginas if p.paginas else '—' }}</td><td>{{ p.creado_en.strftime('%d/%m/%Y %H:%M') if p.creado_en else '—' }}</td><td>{{ p.creado_por }}</td><td>{% if p.vigente %}<strong>Vigente</strong>{% else %}Histórica{% endif %}</td><td><a href="{{ url_for('admin.vista_previa_plantilla', plantilla_id=p.id) }}" target="_blank" rel="noopener">Vista previa</a> · <a href="{{ url_for('admin.descargar_plantilla', plantilla_id=p.id) }}">Descargar PDF</a>{% if not p.vigente %}<form method="post" action="{{ url_for('admin.activar_plantilla', plantilla_id=p.id) }}" style="display:inline"><button class="btn-sec" type="submit">Activar</button></form>{% endif %}</td></tr>
+{% else %}<tr><td colspan="8">Todavía no hay versiones cargadas.</td></tr>{% endfor %}
+</tbody></table></div></section>
+{% endblock %}

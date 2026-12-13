@@ -196,8 +196,31 @@ def inicio():
 @app.route("/actas/nueva")
 @creacion_requerida
 def crear_acta():
-    """Formulario del acta GOR-F084 V2 (acta.html envía el JSON a /api/actas)."""
-    return render_template("acta.html")
+    """Muestra el formulario usando el código y versión de la plantilla vigente."""
+    plantilla_activa = None
+    try:
+        with transaccion() as cur:
+            cur.execute("""
+                SELECT codigo, version
+                FROM plantillas_formatos
+                WHERE vigente = TRUE
+                ORDER BY id DESC
+                LIMIT 1
+            """)
+            plantilla_activa = cur.fetchone()
+    except psycopg2.Error:
+        app.logger.exception("No se pudo consultar la plantilla vigente para Crear acta")
+
+    codigo_formato = plantilla_activa["codigo"] if plantilla_activa else "GOR-F084"
+    version_formato = plantilla_activa["version"] if plantilla_activa else "V2"
+    titulo_formato = f"Acta de reunión {codigo_formato} {version_formato}"
+
+    return render_template(
+        "acta.html",
+        codigo_formato=codigo_formato,
+        version_formato=version_formato,
+        titulo_formato=titulo_formato,
+    )
 
 
 @app.route("/logout", methods=["POST"])

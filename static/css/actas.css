@@ -287,3 +287,10 @@
   border-radius: 8px;
 }
 @media (max-width: 700px) { .rejilla { grid-template-columns: 1fr; } }
+
+/* RF-014: administración de versiones de plantillas */
+.formulario .grid-formulario{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1rem;margin:1rem 0 1.25rem}
+.formulario label{display:flex;flex-direction:column;gap:.45rem;font-weight:600;color:var(--texto,inherit)}
+.formulario input[type=text],.formulario input:not([type]),.formulario input[type=file]{width:100%;padding:.75rem;border:1px solid var(--borde,#cbd5d1);border-radius:10px;background:var(--superficie,#fff);color:inherit}
+.formulario small{font-weight:400;opacity:.8}
+@media(max-width:700px){.formulario .grid-formulario{grid-template-columns:1fr}}
