@@ -244,6 +244,7 @@ def normalizar(crudo):
         "hora_fin": _texto_hora(crudo.get("hora_fin")),
         "lugar": str(crudo.get("lugar_enlace") or "").strip(),
         "regional": regional,
+        "periodo": str(crudo.get("periodo") or "").strip(),
         "agenda": _items(crudo.get("agenda")),
         "objetivos": _items(crudo.get("objetivos_de_reunion")),
         "desarrollo": str(crudo.get("desarrollo") or ""),
@@ -428,6 +429,10 @@ def _cuadro_principal(d):
         Paragraph(f"<b>DIRECCIÓN GENERAL / REGIONAL /</b><br/>{_valor(d['regional'])}", E_ROTULO),
     ], minimo=34.7, uniones=[(2, 3)])
     c.rejilla(r, r)
+    if d["periodo"]:
+        r = c.fila([Paragraph(f"<b>PERIODO DEL ACTA:</b> {_valor(d['periodo'])}", E_ROTULO)],
+                   minimo=14.4, uniones=todo)
+        c.caja(r, r)
 
     for titulo, items, estilo, minimo in (("AGENDA O PUNTOS PARA DESARROLLAR:", d["agenda"], E_ITEM_AGENDA, 53),
                                           ("OBJETIVO(S) DE LA REUNIÓN:", d["objetivos"], E_ITEM_OBJ, 38.6)):
@@ -588,4 +593,4 @@ def generar_pdf(crudo, codigo_formato=None):
     doc.codigo_formato = codigo_formato or CODIGO_FORMATO
     doc.addPageTemplates([PageTemplate(id="acta", frames=[marco], onPage=_decorar)])
     doc.build(historia)
-    return memoria.getvalue()
+    return memoria.getvalue()

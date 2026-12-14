@@ -1,0 +1,49 @@
+{% extends 'base_app.html' %}
+{% from '_personas.html' import selector %}
+{% set menu_activo = 'crear' %}
+{% block titulo %}Crear acta | Actas SENA{% endblock %}
+
+{% block contenido %}
+{% include '_avisos.html' %}
+<h1>Crear acta</h1>
+<p class="sub">Paso 1 de 2: elige la ficha, las fechas y las personas que harán parte del acta. Al continuar les llega la notificación.</p>
+{% if not hay_plantilla %}<div class="alerta" role="alert">No hay una plantilla PDF vigente. Pide al administrador que cargue una (Administración → Plantillas).</div>{% endif %}
+
+<form class="acta-form" method="post">
+  <section class="panel">
+    <header class="panel-cab"><h2>Datos del acta</h2></header>
+    <div class="rejilla">
+      <div class="campo">
+        <label for="ficha">Ficha</label>
+        <select id="ficha" name="ficha" data-ficha required>
+          {% for f in fichas %}<option value="{{ f }}" {{ 'selected' if request.form.ficha == f }}>{{ f }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="campo">
+        <label for="nombre_comite">Nombre del comité o de la reunión</label>
+        <input type="text" id="nombre_comite" name="nombre_comite" maxlength="200" required value="{{ request.form.nombre_comite }}">
+      </div>
+      <div class="campo">
+        <label for="fecha_inicio_aportes">Inicia el</label>
+        <input type="date" id="fecha_inicio_aportes" name="fecha_inicio_aportes" required value="{{ request.form.fecha_inicio_aportes or hoy.isoformat() }}">
+      </div>
+      <div class="campo">
+        <label for="fecha_cierre_aportes">Se cierra el</label>
+        <input type="date" id="fecha_cierre_aportes" name="fecha_cierre_aportes" required value="{{ request.form.fecha_cierre_aportes or en_una_semana.isoformat() }}">
+        <span class="ayuda">Último día para enviar aportes.</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <header class="panel-cab"><h2>Personas del acta</h2></header>
+    {{ selector(personas, request.form.getlist('personas')|map('int')|list) }}
+  </section>
+
+  <div class="acciones">
+    <button type="submit" class="btn-primario" {{ 'disabled' if not hay_plantilla }}>Agregar personas y continuar</button>
+    <a class="btn-sec" href="{{ url_for('inicio') }}">Cancelar</a>
+  </div>
+</form>
+{% endblock %}
+{% block scripts %}{% include '_personas_js.html' %}{% endblock %}

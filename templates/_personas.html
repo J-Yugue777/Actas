@@ -1,0 +1,22 @@
+{# Lista de personas para marcar. Uso: {{ selector(personas, elegidos, bloqueados, excluir) }} #}
+{% macro selector(personas, elegidos=[], bloqueados=[], excluir=none) %}
+<div class="selector-personas" data-selector>
+  <div class="selector-barra">
+    <div class="campo"><input type="search" data-buscar placeholder="Buscar por nombre o rol" aria-label="Buscar persona"></div>
+    <button type="button" class="btn-sec" data-equipo>Marcar equipo de la ficha</button>
+  </div>
+  <div class="lista-personas">
+    {% for p in personas if p.id != excluir %}
+    <label class="persona" data-fichas="{{ p.fichas|join(' ') }}" data-texto="{{ (p.nombre ~ ' ' ~ p.apellido ~ ' ' ~ p.rol)|lower }}">
+      <input type="checkbox" name="personas" value="{{ p.id }}" {{ 'checked' if p.id in elegidos }} {{ 'disabled' if p.id in bloqueados }}>
+      {% if p.id in bloqueados %}<input type="hidden" name="personas" value="{{ p.id }}">{% endif %}
+      <span><strong>{{ p.nombre }} {{ p.apellido }}</strong>
+        <small>{{ p.rol }}{% if p.fichas %} · Ficha {{ p.fichas|join(', ') }}{% endif %}{% if p.id in bloqueados %} · ya envió su aporte{% endif %}</small></span>
+    </label>
+    {% else %}
+    <p class="nota-numero">No hay más usuarios activos.</p>
+    {% endfor %}
+  </div>
+  <p class="ayuda" data-conteo role="status"></p>
+</div>
+{% endmacro %}

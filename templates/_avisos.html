@@ -1,0 +1,6 @@
+{% for mensaje in get_flashed_messages(category_filter=['ok']) %}
+  <div class="aviso-ok" role="status">{{ mensaje }}</div>
+{% endfor %}
+{% for mensaje in get_flashed_messages(category_filter=['error']) %}
+  <div class="alerta" role="alert">{{ mensaje }}</div>
+{% endfor %}

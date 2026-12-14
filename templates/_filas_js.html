@@ -1,0 +1,14 @@
+<script>
+  (function () {
+    var serie = Date.now();
+    document.querySelectorAll('[data-filas]').forEach(function (caja) {
+      caja.querySelector('[data-agregar]').addEventListener('click', function () {
+        var html = caja.querySelector('template').innerHTML.replace(/__n__/g, 'n' + (serie++));
+        caja.querySelector('tbody').insertAdjacentHTML('beforeend', html);
+      });
+      caja.addEventListener('click', function (e) {
+        if (e.target.matches('[data-quitar]')) e.target.closest('tr').remove();
+      });
+    });
+  })();
+</script>

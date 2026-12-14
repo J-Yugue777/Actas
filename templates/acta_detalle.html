@@ -1,0 +1,198 @@
+{% extends 'base_app.html' %}
+{% import '_compromisos_form.html' as comp %}
+{% from '_personas.html' import selector %}
+{% set menu_activo = 'mis_actas' %}
+{% block titulo %}Acta N.º {{ acta.id }} | Actas SENA{% endblock %}
+
+{% block contenido %}
+{% include '_avisos.html' %}
+<div class="encabezado-acta">
+  <div>
+    <h1>Acta N.º {{ acta.id }}</h1>
+    <p class="sub">{{ acta.nombre_comite }}{% if acta.ficha_numero %} · Ficha {{ acta.ficha_numero }}{% endif %} · Creada por {{ creador }}</p>
+  </div>
+  <div class="acciones">
+    {% if gestiona and fase != 'cerrada' %}<a class="btn-sec" href="{{ url_for('actas.general', acta_id=acta.id) }}">Información general</a>{% endif %}
+    {% if gestiona and fase == 'cerrada' %}
+    <a class="btn-primario btn-enlace" href="{{ url_for('actas.descargar_pdf', acta_id=acta.id) }}">Descargar PDF final</a>
+    <form method="post" action="{{ url_for('actas.reabrir', acta_id=acta.id) }}"><button class="btn-sec" type="submit">Reabrir acta</button></form>
+    {% endif %}
+  </div>
+</div>
+
+<section class="panel">
+  <header class="panel-cab"><h2>Periodo del acta</h2><span class="insignia {{ nombre_fase[1] }}">{{ nombre_fase[0] }}</span></header>
+  <dl class="datos">
+    <div><dt>Inicia</dt><dd>{{ acta.fecha_inicio_aportes.strftime('%d/%m/%Y') if acta.fecha_inicio_aportes else '—' }}</dd></div>
+    <div><dt>Se cierra</dt><dd>{{ acta.fecha_cierre_aportes.strftime('%d/%m/%Y') if acta.fecha_cierre_aportes else '—' }}</dd></div>
+    <div><dt>Cerrada el</dt><dd>{{ acta.cerrada_en.strftime('%d/%m/%Y') if acta.cerrada_en else 'Sin cerrar' }}</dd></div>
+    <div><dt>Aportes recibidos</dt><dd>{{ otros|length - pendientes|length }} de {{ otros|length }}</dd></div>
+  </dl>
+</section>
+
+{% if gestiona and solicitudes %}
+<section class="panel" id="solicitudes">
+  <header class="panel-cab"><h2>Solicitudes de cambio</h2></header>
+  {% for s in solicitudes %}
+  <form class="solicitud" method="post" action="{{ url_for('actas.responder_solicitud', acta_id=acta.id, solicitud_id=s.id) }}">
+    <p><strong>{{ s.nombre }} {{ s.apellido }}:</strong> <span class="texto-libre">{{ s.motivo }}</span></p>
+    <div class="rejilla">
+      <div class="campo"><label for="obs{{ s.id }}">Respuesta (opcional)</label><input type="text" id="obs{{ s.id }}" name="observacion" maxlength="500"></div>
+      <div class="campo"><label for="nf{{ s.id }}">Nueva fecha de cierre (opcional)</label><input type="date" id="nf{{ s.id }}" name="nueva_fecha_cierre" min="{{ hoy.isoformat() }}"></div>
+    </div>
+    <div class="acciones">
+      <button class="btn-primario" type="submit" name="decision" value="aprobar">Reabrir su aporte</button>
+      <button class="btn-sec" type="submit" name="decision" value="rechazar">Rechazar</button>
+    </div>
+  </form>
+  {% endfor %}
+</section>
+{% endif %}
+
+{% if fase == 'preparacion' and not gestiona %}
+<p class="nota-numero">El líder del acta todavía está diligenciando la información general. Te llegará una notificación cuando puedas hacer tu aporte.</p>
+{% else %}
+<section class="panel">
+  <header class="panel-cab"><h2>Información general</h2></header>
+  <dl class="datos">
+    <div><dt>Ciudad y fecha</dt><dd>{{ acta.ciudad or '—' }}{% if acta.fecha %}, {{ acta.fecha.strftime('%d/%m/%Y') }}{% endif %}</dd></div>
+    <div><dt>Horario</dt><dd>{% if acta.hora_inicio and acta.hora_fin %}{{ acta.hora_inicio.strftime('%H:%M') }} a {{ acta.hora_fin.strftime('%H:%M') }}{% else %}—{% endif %}</dd></div>
+    <div><dt>Lugar o enlace</dt><dd>{{ acta.lugar_enlace or '—' }}</dd></div>
+    <div><dt>Regional</dt><dd>{{ acta.direccion_regional or '—' }}</dd></div>
+  </dl>
+  {% for titulo, valor in [('Agenda', acta.agenda), ('Objetivos', acta.objetivo_de_reunion), ('Desarrollo', acta.desarrollo), ('Conclusiones', acta.conclusiones)] if valor %}
+  <h3>{{ titulo }}</h3><p class="texto-libre">{{ valor }}</p>
+  {% endfor %}
+</section>
+{% endif %}
+
+{% if mia and not soy_creador and fase != 'preparacion' %}
+<section class="panel" id="aporte">
+  <header class="panel-cab"><h2>Mi aporte</h2>{% if mia.enviado_en %}<span class="insignia verde">Enviado</span>{% endif %}</header>
+  {% if puede_aportar %}
+  {% if fase == 'por_iniciar' %}<p class="nota-numero">Puedes dejar tu borrador. El envío se habilita el {{ acta.fecha_inicio_aportes.strftime('%d/%m/%Y') }}.</p>{% endif %}
+  {% if fase == 'vencida' %}<div class="alerta">El plazo venció. Puedes guardar tu borrador y solicitar al líder que amplíe la fecha.</div>{% endif %}
+  <form class="acta-form" method="post" enctype="multipart/form-data" action="{{ url_for('actas.aportar', acta_id=acta.id) }}">
+    <div class="rejilla">
+      <div class="campo completo"><label for="desarrollo">Desarrollo</label>
+        <textarea id="desarrollo" name="desarrollo" rows="6" maxlength="10000">{{ mia.desarrollo or '' }}</textarea></div>
+      <div class="campo completo"><label for="conclusiones">Conclusiones</label>
+        <textarea id="conclusiones" name="conclusiones" rows="4" maxlength="10000">{{ mia.conclusiones or '' }}</textarea></div>
+    </div>
+    <h3>Compromisos</h3>
+    {{ comp.tabla(mia.compromisos, personas|map(attribute='nombre')|list) }}
+    <div class="rejilla">
+      <div class="campo"><label for="dependencia">Dependencia / empresa</label>
+        <input type="text" id="dependencia" name="dependencia" maxlength="150" value="{{ mia.dependencia or '' }}"></div>
+      <div class="campo"><label for="aprueba">¿Apruebas las decisiones?</label>
+        <select id="aprueba" name="aprueba"><option value="">Selecciona…</option>
+          <option value="si" {{ 'selected' if mia.aprueba == true }}>Sí</option>
+          <option value="no" {{ 'selected' if mia.aprueba == false }}>No</option></select></div>
+      <div class="campo"><label for="observaciones">Observación</label>
+        <input type="text" id="observaciones" name="observaciones" maxlength="500" value="{{ mia.observaciones or '' }}"></div>
+      <div class="campo"><label for="firma">Firma (imagen JPG o PNG)</label>
+        <input type="file" id="firma" name="firma" accept=".png,.jpg,.jpeg">
+        {% if mia.firma %}<span class="ayuda">Ya hay una firma cargada.</span>{% endif %}</div>
+      <div class="campo completo"><label for="anexos_aporte">Anexos (opcional)</label>
+        <input type="file" id="anexos_aporte" name="anexos" accept="{{ accept }}" multiple></div>
+    </div>
+    <div class="acciones">
+      <button type="submit" class="btn-primario" name="accion" value="enviar" {{ 'disabled' if fase != 'en_plazo' }}>Enviar mi aporte</button>
+      <button type="submit" class="btn-sec" name="accion" value="guardar">Guardar borrador</button>
+    </div>
+    <span class="ayuda">Después de enviarlo no podrás editarlo sin pedir un cambio al líder.</span>
+  </form>
+  {% else %}
+    {% if mia.desarrollo %}<h3>Desarrollo</h3><p class="texto-libre">{{ mia.desarrollo }}</p>{% endif %}
+    {% if mia.conclusiones %}<h3>Conclusiones</h3><p class="texto-libre">{{ mia.conclusiones }}</p>{% endif %}
+    {% if mia.compromisos %}<h3>Compromisos</h3><ul class="lista-texto">{% for c in mia.compromisos %}<li>{{ c.actividad }}{% if c.responsable %} · {{ c.responsable }}{% endif %}{% if c.fecha %} · {{ c.fecha }}{% endif %}</li>{% endfor %}</ul>{% endif %}
+    {% if not mia.enviado_en %}<p class="nota-numero">No enviaste aporte en esta acta.</p>{% endif %}
+  {% endif %}
+</section>
+
+<section class="panel" id="cambios">
+  <header class="panel-cab"><h2>¿Te equivocaste o necesitas un cambio?</h2></header>
+  {% for s in mis_solicitudes %}
+  <p class="nota-numero">Tu solicitud «{{ s.motivo }}»: <strong>{{ s.estado }}</strong>{% if s.observacion_revision %}. Respuesta: {{ s.observacion_revision }}{% endif %}</p>
+  {% endfor %}
+  {% if puede_pedir %}
+  <form class="acta-form" method="post" action="{{ url_for('actas.pedir_cambio', acta_id=acta.id) }}">
+    <div class="campo"><label for="motivo">Mensaje para el líder del acta</label>
+      <textarea id="motivo" name="motivo" rows="3" maxlength="1000" required></textarea></div>
+    <div class="acciones"><button type="submit" class="btn-primario">Enviar mensaje</button></div>
+  </form>
+  {% elif not mis_solicitudes %}
+  <p class="ayuda">Este botón se activa cuando envíes tu aporte o venza el plazo.</p>
+  {% endif %}
+</section>
+{% endif %}
+
+<section class="panel">
+  <header class="panel-cab"><h2>Personas del acta</h2></header>
+  <div class="tabla-scroll">
+    <table>
+      <thead><tr><th>Nombre</th><th>Rol</th><th>Aporte</th></tr></thead>
+      <tbody>
+        {% for p in personas %}
+        <tr>
+          <td class="fuerte">{{ p.nombre }} {{ p.apellido }}</td>
+          <td>{{ p.rol }}</td>
+          <td>{% if p.usuario_id == acta.creado_por %}<span class="insignia azul">Crea el acta</span>
+              {% elif p.enviado_en %}<span class="insignia verde">Enviado</span>
+              {% else %}<span class="insignia amarillo">Pendiente</span>{% endif %}</td>
+        </tr>
+        {% if gestiona and p.enviado_en and p.usuario_id != acta.creado_por %}
+        <tr><td colspan="3"><details><summary>Ver aporte de {{ p.nombre }}</summary>
+          {% if p.desarrollo %}<h3>Desarrollo</h3><p class="texto-libre">{{ p.desarrollo }}</p>{% endif %}
+          {% if p.conclusiones %}<h3>Conclusiones</h3><p class="texto-libre">{{ p.conclusiones }}</p>{% endif %}
+          {% for c in p.compromisos %}<p>Compromiso: {{ c.actividad }}{% if c.responsable %} · {{ c.responsable }}{% endif %}{% if c.fecha %} · {{ c.fecha }}{% endif %}</p>{% endfor %}
+          <p>Aprueba: {{ 'Sí' if p.aprueba else 'No' }}{% if p.observaciones %} · {{ p.observaciones }}{% endif %}</p>
+        </details></td></tr>
+        {% endif %}
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+{% if anexos %}
+<section class="panel" id="anexos">
+  <header class="panel-cab"><h2>Anexos</h2></header>
+  <ul class="lista-anexos">
+    {% for x in anexos %}
+    <li><a href="{{ url_for('actas.descargar_anexo', acta_id=acta.id, anexo_id=x.id) }}">{{ x.nombre }}</a>
+      {% if fase != 'cerrada' and (gestiona or (x.subido_por == session.usuario_id and mia and not mia.enviado_en)) %}
+      <form method="post" action="{{ url_for('actas.eliminar_anexo', acta_id=acta.id, anexo_id=x.id) }}"><button type="submit" class="quitar" aria-label="Quitar {{ x.nombre }}">×</button></form>
+      {% endif %}</li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+{% if gestiona and fase != 'cerrada' %}
+<section class="panel" id="personas">
+  <header class="panel-cab"><h2>Cambiar fechas o personas</h2></header>
+  <details>
+    <summary>Ampliar el plazo, agregar o quitar personas</summary>
+    <form class="acta-form" method="post" action="{{ url_for('actas.cambiar_personas', acta_id=acta.id) }}">
+      <div class="rejilla">
+        <div class="campo"><label for="fi">Inicia el</label><input type="date" id="fi" name="fecha_inicio_aportes" required value="{{ acta.fecha_inicio_aportes.isoformat() if acta.fecha_inicio_aportes else '' }}"></div>
+        <div class="campo"><label for="fc">Se cierra el</label><input type="date" id="fc" name="fecha_cierre_aportes" required value="{{ acta.fecha_cierre_aportes.isoformat() if acta.fecha_cierre_aportes else '' }}"></div>
+      </div>
+      <input type="hidden" data-ficha value="{{ acta.ficha_numero or '' }}">
+      {{ selector(disponibles, elegidos, otros|selectattr('enviado_en')|map(attribute='usuario_id')|list, acta.creado_por) }}
+      <div class="acciones"><button type="submit" class="btn-primario">Guardar cambios</button></div>
+    </form>
+  </details>
+</section>
+
+<section class="panel">
+  <header class="panel-cab"><h2>Cerrar el acta</h2></header>
+  <p class="nota-numero">{{ motivo_no_cierra or ('El plazo venció: el acta se cerrará sin los aportes que faltan.' if pendientes else 'Ya llegaron todos los aportes.') }}</p>
+  <form method="post" action="{{ url_for('actas.cerrar', acta_id=acta.id) }}">
+    <button type="submit" class="btn-primario" {{ 'disabled' if motivo_no_cierra }}>Cerrar acta y generar PDF</button>
+  </form>
+</section>
+{% endif %}
+{% endblock %}
+{% block scripts %}{% include '_filas_js.html' %}{% include '_personas_js.html' %}{% endblock %}

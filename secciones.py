@@ -19,7 +19,8 @@ from flask import (abort, current_app, flash, redirect, render_template,
                    request, session, url_for)
 from werkzeug.security import check_password_hash, generate_password_hash
 
-from seguridad import ROLES_ACCESO_GLOBAL, login_requerido, puede_crear_acta
+from seguridad import es_rol_global, fichas_que_lidera, login_requerido, puede_crear_acta
+from actas import NOMBRES_FASE, fase
 from db import transaccion
 
 ROL_ADMIN = "Administrador"
@@ -60,8 +61,14 @@ def _texto_busqueda():
 # ------------------------------------------------------------------ Mis actas
 def mis_actas():
     q = _texto_busqueda()
-    condiciones = ["a.creado_por = %(u)s"]
+    todas = es_rol_global(session.get("rol"))
     params = {"u": session["usuario_id"]}
+    with consulta() as cur:
+        params["fichas"] = fichas_que_lidera(cur, session["usuario_id"])
+    lidera = ("a.creado_por = %(u)s OR a.ficha_numero = ANY(%(fichas)s::text[])")
+    participa = "EXISTS (SELECT 1 FROM acta_invitados i WHERE i.acta_id = a.id AND i.usuario_id = %(u)s)"
+    condiciones = ["TRUE" if todas else f"({lidera} OR {participa})"]
+    gestiona = "TRUE" if todas else f"COALESCE({lidera}, FALSE)"
     if q:
         condiciones.append("(a.nombre_comite ILIKE %(pat)s OR a.ciudad ILIKE %(pat)s)")
         params["pat"] = _patron(q)
@@ -69,7 +76,9 @@ def mis_actas():
     with consulta() as cur:
         cur.execute(
             f"""
-            SELECT a.id, a.nombre_comite, a.ciudad, a.fecha, a.direccion_regional
+            SELECT a.id, a.nombre_comite, a.ciudad, a.fecha, a.ficha_numero, a.estado, a.enviada_en,
+                   a.fecha_inicio_aportes, a.fecha_cierre_aportes, {gestiona} AS gestiona,
+                   EXISTS (SELECT 1 FROM acta_invitados i WHERE i.acta_id = a.id) AS con_flujo
             FROM actas a
             WHERE {' AND '.join(condiciones)}
             ORDER BY a.fecha DESC NULLS LAST, a.id DESC
@@ -78,6 +87,9 @@ def mis_actas():
             params,
         )
         actas = cur.fetchall()
+    for a in actas:
+        a["fase"] = fase(a) if a["con_flujo"] else None
+        a["nombre_fase"] = NOMBRES_FASE.get(a["fase"])
     return render_template("mis_actas.html", actas=actas, q=q)
 
 
@@ -157,6 +169,22 @@ def compromisos():
         hoy = date.today()
         todos = [_compromiso_para_plantilla(f, hoy) for f in cur.fetchall()]
 
+    with consulta() as cur:
+        cur.execute(
+            """
+            SELECT a.id, a.nombre_comite, a.ficha_numero, a.estado, a.enviada_en,
+                   a.fecha_inicio_aportes, a.fecha_cierre_aportes, i.enviado_en
+            FROM acta_invitados i JOIN actas a ON a.id = i.acta_id
+            WHERE i.usuario_id = %s AND a.creado_por <> i.usuario_id
+              AND a.enviada_en IS NOT NULL AND LOWER(COALESCE(a.estado, '')) <> 'cerrada'
+            ORDER BY i.enviado_en IS NOT NULL, a.fecha_cierre_aportes, a.id
+            """,
+            (session["usuario_id"],),
+        )
+        por_diligenciar = cur.fetchall()
+    for a in por_diligenciar:
+        a["fase"] = fase(a)
+
     conteos = {
         "todos": len(todos),
         "vigente": sum(1 for c in todos if not c["vencido"]),
@@ -166,7 +194,8 @@ def compromisos():
         todos = [c for c in todos if not c["vencido"]]
     elif filtro == "vencido":
         todos = [c for c in todos if c["vencido"]]
-    return render_template("compromisos.html", compromisos=todos, conteos=conteos, filtro=filtro)
+    return render_template("compromisos.html", compromisos=todos, conteos=conteos, filtro=filtro,
+                           por_diligenciar=por_diligenciar)
 
 
 # ------------------------------------------------------------------- Usuarios
@@ -209,7 +238,7 @@ def usuarios():
 def reportes():
     anio = date.today().year
     params = {"u": session["usuario_id"], "anio": anio}
-    todo_el_sistema = session.get("rol") in ROLES_ACCESO_GLOBAL
+    todo_el_sistema = es_rol_global(session.get("rol"))
     alcance = "TRUE" if todo_el_sistema else "a.creado_por = %(u)s"
 
     with consulta() as cur:
@@ -303,4 +332,4 @@ def registrar(app):
         return {
             "es_admin": session.get("rol") == ROL_ADMIN,
             "puede_crear_acta": puede_crear_acta(session["usuario_id"]),
-        }
+        }

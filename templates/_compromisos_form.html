@@ -1,0 +1,23 @@
+{# Filas de compromisos (actividad, fecha, responsable). #}
+{% macro fila(c, lista_id) %}
+<tr>
+  <td><input type="text" name="c_actividad" value="{{ c.actividad or '' }}" maxlength="300" aria-label="Actividad"></td>
+  <td><input type="date" name="c_fecha" value="{{ c.fecha or '' }}" aria-label="Fecha"></td>
+  <td><input type="text" name="c_responsable" value="{{ c.responsable or '' }}" maxlength="150" list="{{ lista_id }}" aria-label="Responsable"></td>
+  <td><button type="button" class="quitar" data-quitar aria-label="Quitar fila">×</button></td>
+</tr>
+{% endmacro %}
+
+{% macro tabla(compromisos, nombres) %}
+<div class="lista-dinamica" data-filas>
+  <div class="tabla-scroll">
+    <table class="tabla-campos">
+      <thead><tr><th>Actividad / decisión</th><th>Fecha</th><th>Responsable</th><th></th></tr></thead>
+      <tbody>{% for c in compromisos or [{}] %}{{ fila(c, 'nombres') }}{% endfor %}</tbody>
+    </table>
+  </div>
+  <template>{{ fila({}, 'nombres') }}</template>
+  <button type="button" class="agregar" data-agregar>+ Agregar compromiso</button>
+  <datalist id="nombres">{% for n in nombres %}<option value="{{ n }}">{% endfor %}</datalist>
+</div>
+{% endmacro %}

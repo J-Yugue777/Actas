@@ -5,7 +5,31 @@
 
 {% block contenido %}
 <h1>Compromisos</h1>
-<p class="sub">Tareas acordadas en tus actas, con responsable y fecha límite.</p>
+<p class="sub">Tus actas por diligenciar y las tareas acordadas en tus actas.</p>
+{% include '_avisos.html' %}
+
+{% if por_diligenciar %}
+<section class="panel">
+  <header class="panel-cab"><h2>Actas por diligenciar</h2></header>
+  <ul class="compromisos compromisos-grande">
+    {% for a in por_diligenciar %}
+    <li>
+      <span class="dato-icono azul">{{ icono('file-text') }}</span>
+      <div class="compromiso-texto">
+        <p class="fuerte">Acta #{{ a.id }} · {{ a.nombre_comite }}</p>
+        <p class="fecha">{% if a.ficha_numero %}Ficha {{ a.ficha_numero }} · {% endif %}Del {{ a.fecha_inicio_aportes.strftime('%d/%m/%Y') }} al {{ a.fecha_cierre_aportes.strftime('%d/%m/%Y') }}</p>
+      </div>
+      {% if a.enviado_en %}<span class="insignia verde">Enviado</span>
+      {% elif a.fase == 'vencida' %}<span class="insignia rojo">Plazo vencido</span>
+      {% elif a.fase == 'por_iniciar' %}<span class="insignia amarillo">Aún no inicia</span>
+      {% else %}<span class="insignia azul">Pendiente</span>{% endif %}
+      <a class="btn-sec" href="{{ url_for('actas.ver', acta_id=a.id) }}#aporte">{{ 'Ver o pedir cambio' if a.enviado_en else 'Diligenciar' }}</a>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+<h2>Tareas acordadas</h2>
+{% endif %}
 
 <nav class="pestanas" aria-label="Filtrar por estado">
   {% for clave, etiqueta in [('todos', 'Todos'), ('vigente', 'Vigentes'), ('vencido', 'Vencidos')] %}
@@ -37,4 +61,4 @@
   <div class="vacio"><p class="fuerte">No hay compromisos en esta categoría.</p></div>
   {% endif %}
 </section>
-{% endblock %}
+{% endblock %}

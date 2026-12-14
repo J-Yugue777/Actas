@@ -5,7 +5,8 @@
 
 {% block contenido %}
 <h1>Mis actas</h1>
-<p class="sub">Actas que has creado.</p>
+<p class="sub">Actas que creaste, en las que participas o que están a tu cargo.</p>
+{% include '_avisos.html' %}
 
 <form class="barra-filtros" method="get" action="{{ url_for('mis_actas') }}">
   <div class="campo buscador">
@@ -20,23 +21,24 @@
   {% if actas %}
   <div class="tabla-scroll">
     <table>
-      <thead><tr><th>N.º</th><th>Comité o reunión</th><th>Ciudad</th><th>Fecha</th><th>Dirección regional</th><th>PDF</th></tr></thead>
+      <thead><tr><th>N.º</th><th>Comité o reunión</th><th>Ficha</th><th>Periodo</th><th>Estado</th><th></th></tr></thead>
       <tbody>
         {% for a in actas %}
         <tr>
           <td class="fuerte">{{ a.id }}</td>
           <td class="fuerte">{{ a.nombre_comite }}</td>
-          <td>{{ a.ciudad or '—' }}</td>
-          <td>{{ a.fecha.strftime('%d/%m/%Y') if a.fecha else '—' }}</td>
-          <td>{{ a.direccion_regional or '—' }}</td>
-          <td><a href="{{ url_for('actas.descargar_pdf', acta_id=a.id) }}">Descargar</a></td>
+          <td>{{ a.ficha_numero or '—' }}</td>
+          <td>{% if a.fecha_inicio_aportes and a.fecha_cierre_aportes %}{{ a.fecha_inicio_aportes.strftime('%d/%m/%Y') }} – {{ a.fecha_cierre_aportes.strftime('%d/%m/%Y') }}{% else %}{{ a.fecha.strftime('%d/%m/%Y') if a.fecha else '—' }}{% endif %}</td>
+          <td>{% if a.nombre_fase %}<span class="insignia {{ a.nombre_fase[1] }}">{{ a.nombre_fase[0] }}</span>{% else %}—{% endif %}</td>
+          <td>{% if a.con_flujo %}<a href="{{ url_for('actas.ver', acta_id=a.id) }}">Abrir</a>{% endif %}
+              {% if a.gestiona and (not a.con_flujo or a.fase == 'cerrada') %} <a href="{{ url_for('actas.descargar_pdf', acta_id=a.id) }}">PDF</a>{% endif %}</td>
         </tr>
         {% endfor %}
       </tbody>
     </table>
   </div>
   {% else %}
-  <div class="vacio"><p class="fuerte">Aún no hay actas.</p><p class="sub">Aparecerán aquí cuando crees una.</p></div>
+  <div class="vacio"><p class="fuerte">Aún no hay actas.</p><p class="sub">Aparecerán aquí cuando crees una o te agreguen.</p></div>
   {% endif %}
 </section>
 {% endblock %}

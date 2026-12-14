@@ -1,0 +1,26 @@
+<script>
+  document.querySelectorAll('[data-selector]').forEach(function (caja) {
+    var filas = Array.prototype.slice.call(caja.querySelectorAll('.persona'));
+    var conteo = caja.querySelector('[data-conteo]');
+    function contar() {
+      var n = caja.querySelectorAll('input[type=checkbox]:checked').length;
+      conteo.textContent = n + (n === 1 ? ' persona seleccionada' : ' personas seleccionadas');
+    }
+    caja.addEventListener('change', contar);
+    caja.querySelector('[data-buscar]').addEventListener('input', function (e) {
+      var q = e.target.value.trim().toLowerCase();
+      filas.forEach(function (f) { f.hidden = f.dataset.texto.indexOf(q) === -1; });
+    });
+    caja.querySelector('[data-equipo]').addEventListener('click', function () {
+      var ficha = document.querySelector('[data-ficha]');
+      ficha = ficha ? ficha.value : '';
+      var n = 0;
+      filas.forEach(function (f) {
+        if (f.dataset.fichas.split(' ').indexOf(ficha) !== -1) { f.querySelector('input[type=checkbox]').checked = true; n++; }
+      });
+      contar();
+      if (!n) conteo.textContent = 'La ficha ' + ficha + ' no tiene equipo cargado: marca las personas en la lista.';
+    });
+    contar();
+  });
+</script>

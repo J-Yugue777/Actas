@@ -6,7 +6,7 @@ from flask import Flask, flash, redirect, render_template, request, session, url
 from werkzeug.security import check_password_hash
 
 from actas import actas_bp
-from seguridad import creacion_requerida, login_requerido
+from seguridad import login_requerido
 from db import buscar_usuario_por_correo, transaccion
 import secciones
 from admin import admin_bp
@@ -87,29 +87,27 @@ def inicio():
     try:
         with transaccion() as cur:
             cur.execute(
-                "SELECT tipo_vinculacion FROM public.usuarios WHERE id = %s AND activo = TRUE",
+                "SELECT tipo_vinculacion FROM usuarios WHERE id = %s AND activo = TRUE",
                 (usuario_id,),
             )
             usuario = cur.fetchone() or {}
 
-            # Esta instalación almacena el creador en creado_por, no en lider_id.
             cur.execute(
                 """
                 SELECT COUNT(*) AS total,
                        COUNT(*) FILTER (WHERE LOWER(COALESCE(estado, '')) = 'abierta') AS abiertas,
                        COUNT(*) FILTER (WHERE LOWER(COALESCE(estado, '')) = 'cerrada') AS cerradas
-                FROM public.actas
+                FROM actas
                 WHERE creado_por = %s
                 """,
                 (usuario_id,),
             )
             resumen_bd = cur.fetchone()
 
-            # Últimas actas: en este esquema no existen numero_acta, ficha_id ni fecha_reunion.
             cur.execute(
                 """
                 SELECT id, nombre_comite, fecha, ciudad, estado
-                FROM public.actas
+                FROM actas
                 WHERE creado_por = %s
                 ORDER BY fecha DESC NULLS LAST, id DESC
                 LIMIT 5
@@ -118,19 +116,15 @@ def inicio():
             )
             ultimas_actas = cur.fetchall()
 
-            # Los compromisos están guardados dentro de actas.compromisos (JSONB).
             cur.execute(
                 """
-                SELECT a.id AS acta_id,
-                       c->>'actividad' AS actividad,
+                SELECT c->>'actividad' AS actividad,
                        NULLIF(BTRIM(c->>'fecha'), '') AS fecha,
                        NULLIF(BTRIM(c->>'responsable'), '') AS responsable
-                FROM public.actas AS a
+                FROM actas AS a
                 CROSS JOIN LATERAL jsonb_array_elements(
-                    CASE
-                        WHEN jsonb_typeof(a.compromisos) = 'array' THEN a.compromisos
-                        ELSE '[]'::jsonb
-                    END
+                    CASE WHEN jsonb_typeof(a.compromisos) = 'array'
+                         THEN a.compromisos ELSE '[]'::jsonb END
                 ) AS c
                 WHERE a.creado_por = %s
                   AND NULLIF(BTRIM(c->>'actividad'), '') IS NOT NULL
@@ -159,29 +153,25 @@ def inicio():
         acta["clase"] = "verde" if estado == "cerrada" else "azul"
         acta["estado_texto"] = estado.capitalize()
 
-    # El JSONB actual no tiene campo completado. Por eso no se etiqueta como
-    # completado/pending algo que la base no permite distinguir: se muestran
-    # los compromisos con fecha futura como próximos.
     hoy = date.today()
-    proximos_compromisos = []
+    proximos = []
     for fila in filas_compromisos:
-        fecha_texto = fila["fecha"]
         try:
-            fecha_obj = date.fromisoformat(fecha_texto) if fecha_texto else None
-        except (TypeError, ValueError):
-            fecha_obj = None
-        if fecha_obj and fecha_obj >= hoy:
-            proximos_compromisos.append({
+            fecha = date.fromisoformat(fila["fecha"]) if fila["fecha"] else None
+        except ValueError:
+            fecha = None
+        if fecha and fecha >= hoy:
+            proximos.append({
                 "titulo": fila["actividad"],
-                "fecha": fecha_obj.strftime("%d/%m/%Y"),
+                "fecha": fecha.strftime("%d/%m/%Y"),
                 "estado": "Próximo",
                 "clase": "amarillo",
                 "color": "amarillo",
                 "icono": "clock",
                 "responsable": fila["responsable"] or "Sin asignar",
             })
-    proximos_compromisos.sort(key=lambda c: datetime.strptime(c["fecha"], "%d/%m/%Y"))
-    proximos_compromisos = proximos_compromisos[:3]
+    proximos.sort(key=lambda c: datetime.strptime(c["fecha"], "%d/%m/%Y"))
+    proximos = proximos[:3]
 
     return render_template(
         "inicio.html",
@@ -190,36 +180,7 @@ def inicio():
         tipo_vinculacion=usuario.get("tipo_vinculacion"),
         resumen=resumen,
         actas=ultimas_actas,
-        compromisos=proximos_compromisos,
-    )
-
-@app.route("/actas/nueva")
-@creacion_requerida
-def crear_acta():
-    """Muestra el formulario usando el código y versión de la plantilla vigente."""
-    plantilla_activa = None
-    try:
-        with transaccion() as cur:
-            cur.execute("""
-                SELECT codigo, version
-                FROM plantillas_formatos
-                WHERE vigente = TRUE
-                ORDER BY id DESC
-                LIMIT 1
-            """)
-            plantilla_activa = cur.fetchone()
-    except psycopg2.Error:
-        app.logger.exception("No se pudo consultar la plantilla vigente para Crear acta")
-
-    codigo_formato = plantilla_activa["codigo"] if plantilla_activa else "GOR-F084"
-    version_formato = plantilla_activa["version"] if plantilla_activa else "V2"
-    titulo_formato = f"Acta de reunión {codigo_formato} {version_formato}"
-
-    return render_template(
-        "acta.html",
-        codigo_formato=codigo_formato,
-        version_formato=version_formato,
-        titulo_formato=titulo_formato,
+        compromisos=proximos,
     )
 
 
@@ -228,11 +189,6 @@ def logout():
     session.clear()
     return redirect(url_for("login"))
 
-
-# ************ INICIO DEL SERVIDOR ***********
-if __name__ == "__main__":
-    print("Iniciando servidor ...")
-    app.run(debug=True, host="0.0.0.0", port=5000)
 
 @app.context_processor
 def notificaciones_contexto():
@@ -245,3 +201,9 @@ def notificaciones_contexto():
     except Exception:
         app.logger.exception("No se pudo consultar el contador de notificaciones")
         return {"notificaciones_pendientes": 0}
+
+
+# ************ INICIO DEL SERVIDOR ***********
+if __name__ == "__main__":
+    print("Iniciando servidor ...")
+    app.run(debug=True, host="0.0.0.0", port=5000)

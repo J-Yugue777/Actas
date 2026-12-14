@@ -81,6 +81,24 @@ Estos usuarios son solo para desarrollo. Antes de publicar la app en un servidor
 - **Cambié `db/init/` y Docker no lo tomó**: Docker solo corre esos archivos cuando la base está vacía. Para crearla
   de nuevo, corre `docker compose down -v` y luego `docker compose up -d`. Esto borra los datos.
 
+## Flujo de las actas
+
+**Antes de usarlo en una base que ya existe:** corre `db/migraciones/flujo_aportes.sql` (pgAdmin: Query Tool, F5.
+Docker: `docker compose exec db psql -U postgres -d actas -f /migraciones/flujo_aportes.sql`). No borra datos.
+El administrador debe tener cargada una plantilla vigente en *Administración > Plantillas*.
+
+1. **Crear acta**: ficha, fechas de inicio y cierre, y las personas. Les llega la notificación.
+2. El líder diligencia la información general y pulsa **Enviar**. Llega otra notificación.
+3. Cada persona entra por **Compromisos > Actas por diligenciar**, escribe su aporte y lo envía.
+4. Si se equivocó, manda un mensaje desde el acta; el líder lo reabre o lo rechaza.
+5. Con todos los aportes (o con el plazo vencido) se **cierra** el acta y se descarga el PDF final.
+
+| Acción | Quién |
+| --- | --- |
+| Crear actas | Administrador, Instructor líder de ficha o de equipo ejecutor, Coordinadores |
+| Reabrir, cerrar y descargar el PDF final | Quien creó el acta, líder de la ficha, Coordinadores, Administrador |
+| Aportar y pedir cambios | Las personas agregadas al acta |
+
 ## Comandos útiles
 
 - Ver estado:       `docker compose ps`

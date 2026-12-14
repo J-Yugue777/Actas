@@ -16,7 +16,7 @@
     </div>
   </div>
   <nav class="hero-accesos" aria-label="Accesos rápidos">
-    {% if puede_crear_acta %}<a href="{{ url_for('crear_acta') }}">{{ icono('file-plus') }}<span>Crear acta</span></a>{% endif %}
+    {% if puede_crear_acta %}<a href="{{ url_for('actas.nueva') }}">{{ icono('file-plus') }}<span>Crear acta</span></a>{% endif %}
     <a href="{{ url_for('mis_actas') }}">{{ icono('folder') }}<span>Mis actas</span></a>
     <a href="{{ url_for('compromisos') }}">{{ icono('clipboard') }}<span>Compromisos</span></a>
   </nav>
@@ -92,4 +92,4 @@
     document.getElementById('fecha-hoy').textContent = d.charAt(0).toUpperCase() + d.slice(1);
   })();
 </script>
-{% endblock %}
+{% endblock %}

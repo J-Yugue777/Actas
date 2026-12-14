@@ -1,0 +1,114 @@
+{% extends 'base_app.html' %}
+{% import '_compromisos_form.html' as comp %}
+{% set menu_activo = 'crear' %}
+{% block titulo %}Acta N.º {{ acta.id }} · Información general | Actas SENA{% endblock %}
+
+{% macro externo(clave, a, indice) %}
+<tr>
+  <td><input type="hidden" name="ext_clave" value="{{ clave }}">
+      <input type="hidden" name="ext_previa_{{ clave }}" value="{{ indice }}">
+      <input type="text" name="ext_nombre_{{ clave }}" value="{{ a.nombre or '' }}" maxlength="150" aria-label="Nombre"></td>
+  <td><input type="text" name="ext_dependencia_{{ clave }}" value="{{ a.dependencia or '' }}" maxlength="150" aria-label="Dependencia o empresa"></td>
+  <td><select name="ext_aprueba_{{ clave }}" aria-label="Aprueba"><option value="si">Sí</option><option value="no" {{ 'selected' if a.aprueba == 'no' }}>No</option></select></td>
+  <td><input type="text" name="ext_observacion_{{ clave }}" value="{{ a.observacion or '' }}" maxlength="500" aria-label="Observación"></td>
+  <td><input type="file" name="ext_firma_{{ clave }}" accept=".png,.jpg,.jpeg" aria-label="Firma">{% if a.firma %}<small class="ayuda">Firma ya cargada</small>{% endif %}</td>
+  <td><button type="button" class="quitar" data-quitar aria-label="Quitar asistente">×</button></td>
+</tr>
+{% endmacro %}
+
+{% block contenido %}
+{% include '_avisos.html' %}
+<a href="{{ url_for('actas.ver', acta_id=acta.id) }}" class="btn-sec btn-volver" id="btnVolver">&larr; Ver el acta</a>
+<h1>Acta N.º {{ acta.id }}: información general</h1>
+<p class="sub">{% if not acta.enviada_en %}Paso 2 de 2: diligencia tu parte. Cuando pulses <strong>Enviar</strong>, las personas agregadas podrán hacer su aporte.{% else %}El acta ya fue enviada. Puedes corregir la información general.{% endif %}</p>
+
+<form class="acta-form" method="post" enctype="multipart/form-data">
+  <section class="panel">
+    <header class="panel-cab"><h2>Datos de la reunión</h2></header>
+    <div class="rejilla">
+      <div class="campo completo"><label for="nombre_comite">Nombre del comité o de la reunión</label>
+        <input type="text" id="nombre_comite" name="nombre_comite" maxlength="200" value="{{ acta.nombre_comite or '' }}"></div>
+      <div class="campo"><label for="ciudad">Ciudad</label>
+        <input type="text" id="ciudad" name="ciudad" maxlength="100" value="{{ acta.ciudad or '' }}"></div>
+      <div class="campo"><label for="fecha">Fecha de la reunión</label>
+        <input type="date" id="fecha" name="fecha" value="{{ acta.fecha.isoformat() if acta.fecha else '' }}"></div>
+      <div class="campo"><label for="hora_inicio">Hora inicio</label>
+        <input type="time" id="hora_inicio" name="hora_inicio" value="{{ acta.hora_inicio.strftime('%H:%M') if acta.hora_inicio else '' }}"></div>
+      <div class="campo"><label for="hora_fin">Hora fin</label>
+        <input type="time" id="hora_fin" name="hora_fin" value="{{ acta.hora_fin.strftime('%H:%M') if acta.hora_fin else '' }}"></div>
+      <div class="campo"><label for="lugar_enlace">Lugar y/o enlace</label>
+        <input type="text" id="lugar_enlace" name="lugar_enlace" maxlength="300" value="{{ acta.lugar_enlace or '' }}"></div>
+      <div class="campo"><label for="direccion_regional">Dirección regional centro</label>
+        <input type="text" id="direccion_regional" name="direccion_regional" maxlength="200" value="{{ acta.direccion_regional or '' }}"></div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <header class="panel-cab"><h2>Desarrollo del acta</h2></header>
+    <div class="rejilla">
+      <div class="campo completo"><label for="agenda">Agenda o puntos para desarrollar</label>
+        <textarea id="agenda" name="agenda" rows="4">{{ acta.agenda or '' }}</textarea></div>
+      <div class="campo completo"><label for="objetivo_de_reunion">Objetivos de la reunión</label>
+        <textarea id="objetivo_de_reunion" name="objetivo_de_reunion" rows="4">{{ acta.objetivo_de_reunion or '' }}</textarea></div>
+      <div class="campo completo"><label for="desarrollo">Desarrollo de la reunión (general)</label>
+        <textarea id="desarrollo" name="desarrollo" rows="6">{{ acta.desarrollo or '' }}</textarea></div>
+      <div class="campo completo"><label for="conclusiones">Conclusiones (generales)</label>
+        <textarea id="conclusiones" name="conclusiones" rows="4">{{ acta.conclusiones or '' }}</textarea></div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <header class="panel-cab"><h2>Compromisos generales</h2></header>
+    {{ comp.tabla(compromisos, nombres) }}
+  </section>
+
+  {% if mia %}
+  <section class="panel">
+    <header class="panel-cab"><h2>Mi asistencia y firma</h2></header>
+    <div class="rejilla">
+      <div class="campo"><label for="dependencia">Dependencia / empresa</label>
+        <input type="text" id="dependencia" name="dependencia" maxlength="150" value="{{ mia.dependencia or '' }}"></div>
+      <div class="campo"><label for="aprueba">¿Apruebas las decisiones?</label>
+        <select id="aprueba" name="aprueba"><option value="si">Sí</option><option value="no" {{ 'selected' if mia.aprueba == false }}>No</option></select></div>
+      <div class="campo"><label for="observaciones">Observación</label>
+        <input type="text" id="observaciones" name="observaciones" maxlength="500" value="{{ mia.observaciones or '' }}"></div>
+      <div class="campo"><label for="firma">Firma (imagen JPG o PNG)</label>
+        <input type="file" id="firma" name="firma" accept=".png,.jpg,.jpeg">
+        {% if mia.firma %}<span class="ayuda">Ya hay una firma cargada. Sube otra para reemplazarla.</span>{% endif %}</div>
+    </div>
+  </section>
+  {% endif %}
+
+  <section class="panel">
+    <header class="panel-cab"><h2>Asistentes externos (sin usuario en el aplicativo)</h2></header>
+    <div class="lista-dinamica" data-filas>
+      <div class="tabla-scroll">
+        <table class="tabla-campos">
+          <thead><tr><th>Nombre</th><th>Dependencia / empresa</th><th>Aprueba</th><th>Observación</th><th>Firma</th><th></th></tr></thead>
+          <tbody>{% for a in externos %}{{ externo(loop.index0, a, loop.index0) }}{% endfor %}</tbody>
+        </table>
+      </div>
+      <template>{{ externo('__n__', {}, '') }}</template>
+      <button type="button" class="agregar" data-agregar>+ Agregar asistente externo</button>
+    </div>
+  </section>
+
+  <section class="panel">
+    <header class="panel-cab"><h2>Anexos</h2></header>
+    {% if anexos %}<ul class="lista-anexos">{% for x in anexos %}<li><a href="{{ url_for('actas.descargar_anexo', acta_id=acta.id, anexo_id=x.id) }}">{{ x.nombre }}</a></li>{% endfor %}</ul>{% endif %}
+    <div class="campo"><label for="anexos">Agregar imágenes o documentos</label>
+      <input type="file" id="anexos" name="anexos" accept="{{ accept }}" multiple>
+      <span class="ayuda">Máximo 10 MB por archivo.</span></div>
+  </section>
+
+  <div class="acciones">
+    {% if not acta.enviada_en %}
+    <button type="submit" class="btn-primario" name="accion" value="enviar">Enviar a las personas</button>
+    <button type="submit" class="btn-sec" name="accion" value="guardar">Guardar borrador</button>
+    {% else %}
+    <button type="submit" class="btn-primario" name="accion" value="guardar">Guardar cambios</button>
+    {% endif %}
+  </div>
+</form>
+{% endblock %}
+{% block scripts %}{% include '_filas_js.html' %}{% endblock %}
