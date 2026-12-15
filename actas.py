@@ -19,6 +19,7 @@ from flask import (Blueprint, abort, current_app, flash, redirect, render_templa
                    request, send_file, session, url_for)
 
 import adjuntos as adj
+import correo
 import pdf_gorf084
 from auditoria import registrar_evento
 from db import transaccion
@@ -97,14 +98,16 @@ NOMBRES_FASE = {
 
 
 def notificar(cur, usuarios, acta_id, tipo, titulo, mensaje):
-    """Deja el aviso a cada persona (menos a quien está haciendo la acción)."""
+    """Deja el aviso a cada persona (menos a quien está haciendo la acción) y se lo manda al correo."""
     url = url_for("actas.ver", acta_id=acta_id)
-    for usuario_id in set(usuarios) - {session.get("usuario_id"), None}:
+    destinatarios = set(usuarios) - {session.get("usuario_id"), None}
+    for usuario_id in destinatarios:
         cur.execute(
             "INSERT INTO notificaciones (usuario_id, acta_id, tipo, titulo, mensaje, url_destino) "
             "VALUES (%s,%s,%s,%s,%s,%s)",
             (usuario_id, acta_id, tipo, titulo[:180], mensaje, url),
         )
+    correo.encolar(cur, destinatarios, titulo, mensaje, url)
 
 
 def _acta(cur, acta_id, bloquear=False):

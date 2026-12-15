@@ -12,6 +12,8 @@ import secciones
 from admin import admin_bp
 from notificaciones import notificaciones_bp
 from auditoria import registrar_evento
+from correo import registrar as registrar_correos
+from recordatorios import iniciar as iniciar_recordatorios
 
 load_dotenv()
 
@@ -27,6 +29,8 @@ app.register_blueprint(actas_bp)
 app.register_blueprint(admin_bp)
 app.register_blueprint(notificaciones_bp)
 secciones.registrar(app)
+registrar_correos(app)        # cada aviso también llega al correo
+iniciar_recordatorios(app)    # aviso antes del cierre a quien no ha enviado su aporte
 
 
 @app.route("/", methods=["GET", "POST"])

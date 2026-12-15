@@ -85,6 +85,7 @@ Estos usuarios son solo para desarrollo. Antes de publicar la app en un servidor
 
 **Antes de usarlo en una base que ya existe:** corre `db/migraciones/flujo_aportes.sql` (pgAdmin: Query Tool, F5.
 Docker: `docker compose exec db psql -U postgres -d actas -f /migraciones/flujo_aportes.sql`). No borra datos.
+Si ya lo habías corrido, córrelo otra vez: ahora agrega la columna de los recordatorios.
 El administrador debe tener cargada una plantilla vigente en *Administración > Plantillas*.
 
 1. **Crear acta**: ficha, fechas de inicio y cierre, y las personas. Les llega la notificación.
@@ -98,6 +99,18 @@ El administrador debe tener cargada una plantilla vigente en *Administración > 
 | Crear actas | Administrador, Instructor líder de ficha o de equipo ejecutor, Coordinadores |
 | Reabrir, cerrar y descargar el PDF final | Quien creó el acta, líder de la ficha, Coordinadores, Administrador |
 | Aportar y pedir cambios | Las personas agregadas al acta |
+
+### Correos y recordatorio de cierre
+
+- Cada aviso que aparece en **Notificaciones** también llega al correo de la persona: que la agregaron a un
+  acta, que ya puede hacer su aporte, las solicitudes de cambio y sus respuestas, y el cierre.
+- **Recordatorio de cierre:** a quien todavía no envía su aporte le llega un aviso (en Notificaciones y por
+  correo) cuando falta `DIAS_RECORDATORIO` día(s) o menos para la fecha de cierre (por defecto 1). Llega una
+  vez por fecha de cierre: si el líder amplía el plazo, vuelve a llegar antes de la nueva fecha.
+- El aplicativo revisa los recordatorios solo, cada hora, mientras está encendido. También se pueden mandar a
+  mano: `python recordatorios.py`.
+- Para que salgan los correos, llena las variables `SMTP_*` y `APP_URL` del `.env` (ver `env.ejemplo`; con Gmail
+  se usa una contraseña de aplicación). Si `SMTP_HOST` está vacío, todo funciona igual pero sin correos.
 
 ## Comandos útiles
 
