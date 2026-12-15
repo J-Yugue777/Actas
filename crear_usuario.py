@@ -33,7 +33,7 @@ with get_connection() as conn:
         cur.execute(
             """
             INSERT INTO usuarios
-                (nombre, apellido, "Tipo_documento", fecha_nacimiento, correo,
+                (nombre, apellido, "tipo_documento", fecha_nacimiento, correo,
                  password_hash, tipo_vinculacion, rol_id)
             VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
             """,
