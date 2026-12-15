@@ -126,6 +126,8 @@ CREATE TABLE IF NOT EXISTS acta_invitados (
     enviado_en    TIMESTAMPTZ,
     UNIQUE (acta_id, usuario_id)
 );
+-- Fecha de cierre para la que ya se mandó el recordatorio (recordatorios.py)
+ALTER TABLE acta_invitados ADD COLUMN IF NOT EXISTS recordatorio_cierre DATE;
 
 CREATE TABLE IF NOT EXISTS actas_anexos (
     id        SERIAL PRIMARY KEY,
